@@ -118,8 +118,8 @@ convert (graphics dialect -> tag protocol; built into this binary):
 doctor (self-check: run the whole fixture corpus end to end):
   --fixtures <dir>        corpus to run. Resolution order: this flag, then
                           $SVG_GRID_FIXTURES, then the data root <home>/svg_grid/fixtures
-                          (install.sh fills it; on Windows copy tests\\fixtures there, see
-                          docs/install-windows.md), then the
+                          (scripts/install-from-source.sh fills it; on Windows copy tests\\fixtures
+                          there, see docs/install-windows.md), then the
                           repository's <exe dir>/../../tests/fixtures. An explicit
                           flag or environment value is used as given; of the last two
                           the first that exists wins.

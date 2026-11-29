@@ -66,7 +66,7 @@
 | **指南规范源 = `tools/svg_grid/docs/general-figure-guide/`**；`tools/manuscripts_skills/` 那份是复制件 | 用户 2026-09-28 裁决：只在这边维护，改完用 `rsync -a --delete` 覆盖过去（`diff -r` 必须为空） | `ARCHITECTURE/general-figure-guide.md` §3 |
 | 账本 / round-data 的读写契约：`record` 时 `--repo` 必须显式给、改名/移动/拆分后 `link`、复发轮必留可跑证据 | 见 `tools/pitfalls-manager`（工具）；账本由它管理、按项目目录定位（**不写具体位置**） | 跨领域约定 #4 |
 | **字体来源唯一 = `fontlib/`**（代码里没有 `load_system_fonts`，resvg 的 `system-fonts` feature 已去掉）；面板字母默认族 **Arial**；缺族 W8、空库 fail-closed | 同一份资产换台机器/CI 就会出现方字与换行差异；更要紧的是族名写错会**静默回退**（实测：不存在的族名与 `serif` 逐像素相同、无任何告警） | 用户期望；`ARCHITECTURE/fonts.md` |
-| **改完代码必须重跑 `install.sh`**：命令以 `~/.local/bin` 的 release 副本为准，字体进数据根 `~/svg_grid/fontlib` | 以前没有装配步骤，文档里的 `svg_grid …` 在 PATH 里根本不存在；靠人记得"改了要装"必然出事 | `ARCHITECTURE/install.md` |
+| **改完代码必须重跑 `scripts/install-from-source.sh`**；发布走 tag → workflow | 命令以 `~/.local/bin` release 副本为准，字体/语料进数据根；预编译与源码是两条路 | `ARCHITECTURE/install.md` |
 | **CLI 契约**：退出码分档 0/1/2/3；`-h/--help` 在取值前特判（stdout、rc=0）；帮助文本覆盖全部 flag；用户输入只走 `Result`，不许 panic | panic（`rc=101`）会被调用方读成"工具坏了"；`--help` 坏了会逼着把参数语义抄进 skill | `ARCHITECTURE/cli.md` |
 | **测试语料 = 真实绘图包的产物**（ggplot2 / matplotlib / seaborn，按图型穷举），不用手写 SVG；**`doctor` 是默认回归入口** | 手写 SVG 只能覆盖"我们想到的"；真实语料抓到了 paint server 被丢弃这类只有"看墨水/看悬空引用"才能发现的缺陷 | `ARCHITECTURE/testing.md` |
 | **告警里必须有"引用完整性"这一关（W9）**：`url(#x)` 的 `x` 不在定义集里 ⇒ 出声 | 结构性丢失（defs 被丢、id 被改名）不会让 rc 变非零，只有把"定义集 vs 引用集"对一遍才看得见 | `ARCHITECTURE/warnings.md`、`round-data/R16` |
@@ -78,6 +78,7 @@
 ```
 tools/svg_grid/
 ├── Cargo.toml / Cargo.lock     # 主库 crate
+├── install.sh / install.ps1 / .github/workflows/release.yml  # 网络安装器（仅二进制）+ 发布 workflow
 ├── INSTRUCTIONS.md             # **用户手写、只由用户改**：产品概念 / 期望用法 / 目录规划（与其余文件冲突时以它为准）
 ├── ARCHITECTURE.md             # 本文件：定义 + 已定型的决定 + 布局 + 跨领域约定 + ARCHITECTURE/ 索引
 ├── ARCHITECTURE/               # 机制细节，一个子项一份（见下表；每个文件 ≤ 20 KB）
@@ -109,12 +110,12 @@ tools/svg_grid/
 │       ├── scan.rs warnings.rs tag.rs traced.rs self_check.rs pipeline.rs cli.rs
 │       ├── affine.rs path.rs base64.rs units.rs              # 仿射烘焙 / path 解析 / 位图编解码
 │       └── translate/{mod,bake,uses,image,style}.rs + translate/shapes/  # 翻译流水线
-├── tests/selftest/             # **唯一**自检测试目标（R19 起；按主题分模块）
+├── tests/selftest/ + test-install*.sh  # 自检 + 安装器离线测试
 ├── tests/fixtures/             # `doctor` 语料（ggplot2 / matplotlib / seaborn；MANIFEST.toml 登记）
 ├── tests/{mpl_dialect,rdkit_dialect}/  # 方言 fixture
 ├── tests/{s22_repro,fig2_mixed}/  # 端到端资产：S22 六面板复刻；Figure 2 矢量带 + 13 位图 panel
 ├── tests/user_tests/<日期>/    # **用户的真实使用体验**：README（带测试时的 commit id）+ 输入/成品
-├── scripts/                    # 成品交付前检查（薄壳 check_deliverable.py + deliverable_checks/ 包）
+├── scripts/                    # 源码安装器 + 交付前检查薄壳
 ├── docs/
 │   ├── general-figure-guide/   # 本工具自带的组图 skill（**规范源**；manuscripts_skills 那份是复制件）
 │   └── PITFALLS/               # 报告 + round-data/R4…R26（每轮可跑证据；账本由 pitfalls-manager 管理）
@@ -134,7 +135,7 @@ tools/svg_grid/
 | `ARCHITECTURE/warnings.md` | 告警怎么写（三要素/聚合/非致命/英文）、判据取向与容差理由、**W1–W7 表**、**与 skill 的配合契约** | 加/改告警、写指南里的"读 stderr"那句、判断某情形该不该出声 |
 | `ARCHITECTURE/fonts.md` | 字体来源唯一 = `fontlib/`、默认族 Arial、`--label-fontfamily` / `--font-dir` / `--list-fonts`、**W8**、空库 fail-closed、`fontlib/` 成员 | 动字体、加/改字体告警、换机器补字体、判断某族名为啥不生效 |
 | `ARCHITECTURE/cli.md` | 子命令与参数面、**退出码分档**、`--help` 契约、**字体目录的运行时解析顺序**、CLI 单测要求 | 加/改参数、改退出码、改帮助文本、改字体目录解析 |
-| `ARCHITECTURE/install.md` | `install.sh` 做什么（release 编译 + 装**一个**二进制 + 技能 + 字体到数据根）、幂等语义、**每次更新后必须重装**、`--doctor` 怎么用 | 改安装、发布/换机器、怀疑装完的二进制读了旧路径 |
+| `ARCHITECTURE/install.md` | 两条安装路径（网络预编译 / 源码编译+语料/字体）、资产名与 SHA256SUMS、`--check`/`--dry-run`、为何字体/语料/skill 不进 release、开发后怎么重装 | 改安装/发布、换机器 |
 | `ARCHITECTURE/testing.md` | fixture 语料库（ggplot2 / matplotlib 生成、按图型穷举）+ `MANIFEST` 字段 + **`doctor` 的判据与输出** | 加 fixture、改自检判据、判断某图型没被覆盖 |
 | `ARCHITECTURE/check-deliverable.md` | 两条检查的判据与为什么、"无裁切"由谁承担、不覆盖什么、与 vision 的分工 | 改判据脚本、解释"为什么这条没抓出来" |
 | `ARCHITECTURE/general-figure-guide.md` | skill 的写作规则（只写现状/不列告警/薄入口）、**各部分 owner 划分**、规范源与复制件 | 改这个 skill 的任何文件之前 |

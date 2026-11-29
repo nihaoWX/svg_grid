@@ -243,7 +243,7 @@ fn the_corpus_is_resolved_in_the_documented_order() {
         repo
     );
 
-    // 3. `install.sh` filled the data root: it wins over the repository directory.
+    // 3. `scripts/install-from-source.sh` filled the data root: it wins over the repository directory.
     fs::create_dir_all(&data_root).expect("data root");
     assert_eq!(
         resolve_fixtures_dir(None, None, Some(home.as_os_str()), exe_dir),

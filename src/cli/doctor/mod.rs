@@ -156,14 +156,15 @@ fn repo_fixtures_dir(exe_dir: &Path) -> PathBuf {
 /// The environment variable that names the corpus (outranked only by `--fixtures`).
 const FIXTURES_ENV: &str = "SVG_GRID_FIXTURES";
 
-/// The installed data root: `install.sh` fills `$HOME/svg_grid/` (corpus and fonts).
+/// The installed data root: `scripts/install-from-source.sh` fills `$HOME/svg_grid/`
+/// (corpus and fonts).
 const DATA_ROOT: &str = "svg_grid";
 
 /// Where the corpus is, in the documented order (`ARCHITECTURE/testing.md` §语料目录):
 ///
 /// 1. `--fixtures <dir>`
 /// 2. `$SVG_GRID_FIXTURES`
-/// 3. the data root `$HOME/svg_grid/fixtures` (what `install.sh` syncs there)
+/// 3. the data root `$HOME/svg_grid/fixtures` (what `scripts/install-from-source.sh` syncs there)
 /// 4. the repository's `<exe dir>/../../tests/fixtures`
 ///
 /// The first two are *explicit*: they are taken as given, so a mistyped path is a
@@ -198,10 +199,11 @@ fn no_fixtures_message(dir: &Path) -> String {
     format!(
         "there is no fixture directory at {} — doctor takes the corpus from --fixtures <dir>, then \
          $SVG_GRID_FIXTURES, then the data root <home>/svg_grid/fixtures (HOME, or %USERPROFILE% on \
-         Windows), then the repository's <exe dir>/../../tests/fixtures. Fix: on Linux/macOS run \
-         tools/svg_grid/install.sh (it syncs the corpus into <home>/svg_grid/fixtures); on Windows \
-         copy tests\\fixtures there (see docs/install-windows.md); or pass --fixtures <dir> pointing \
-         at the directory holding MANIFEST.toml and the generated *.svg files.",
+         Windows), then the repository's <exe dir>/../../tests/fixtures. Fix: from a repository \
+         checkout on Linux/macOS run bash scripts/install-from-source.sh (it syncs the corpus into \
+         <home>/svg_grid/fixtures); on Windows copy tests\\fixtures there (see \
+         docs/install-windows.md); or pass --fixtures <dir> pointing at the directory holding \
+         MANIFEST.toml and the generated *.svg files.",
         dir.display()
     )
 }
