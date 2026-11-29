@@ -114,11 +114,40 @@ function Get-InstalledVersion([string]$Exe) {
     Fail "the installed binary printed an unexpected version line: '$line'" 'delete it and re-run the installer'
 }
 
+function Get-UserPathRaw {
+    # Read the registry value as-is. Registry.GetValue and Get-ItemProperty expand
+    # REG_EXPAND_SZ by default, and writing that expanded string back would freeze
+    # other installers' %USERPROFILE%/%LOCALAPPDATA% entries into absolute paths.
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+    if ($null -eq $key) { return '' }
+    try {
+        $value = $key.GetValue('Path', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    } finally {
+        $key.Dispose()
+    }
+    if ($null -eq $value) { return '' }
+    return [string]$value
+}
+
+function Get-UserPathKind {
+    # Preserve REG_SZ vs REG_EXPAND_SZ. SetEnvironmentVariable always writes REG_SZ,
+    # silently breaking expansion of %VAR% in the rest of the user's PATH.
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+    if ($null -eq $key) { return [Microsoft.Win32.RegistryValueKind]::ExpandString }
+    try {
+        return $key.GetValueKind('Path')
+    } catch {
+        return [Microsoft.Win32.RegistryValueKind]::ExpandString
+    } finally {
+        $key.Dispose()
+    }
+}
+
 function Test-OnPath([string]$Dir) {
     $want = $Dir.TrimEnd('\')
     # Check the live process PATH and the persistent user PATH: right after an install
     # the current process still has the old PATH, but a new terminal would see the new one.
-    foreach ($pathList in @($env:PATH, [Environment]::GetEnvironmentVariable('Path', 'User'))) {
+    foreach ($pathList in @($env:PATH, (Get-UserPathRaw))) {
         foreach ($entry in ($pathList -split ';')) {
             if ([string]::IsNullOrWhiteSpace($entry)) { continue }
             $expanded = [Environment]::ExpandEnvironmentVariables($entry).TrimEnd('\')
@@ -221,7 +250,7 @@ if ($LASTEXITCODE -ne 0 -or -not $installedLine) {
     Fail "the installed binary does not run: $exe" "check it with: & '$exe' --version"
 }
 
-$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$userPath = Get-UserPathRaw
 $entries = @($userPath -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
 $onPath = $false
 foreach ($entry in $entries) {
@@ -233,7 +262,8 @@ foreach ($entry in $entries) {
 if (-not $onPath) {
     $newPath = (@($entries) + $Prefix) -join ';'
     try {
-        [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
+        $kind = Get-UserPathKind
+        [Microsoft.Win32.Registry]::SetValue('HKEY_CURRENT_USER\Environment', 'Path', $newPath, $kind)
         Write-Host "PATH: added $Prefix to the user PATH (open a new terminal to use it)"
     } catch {
         Write-Warning "could not update the user PATH; add $Prefix manually"
