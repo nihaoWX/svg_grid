@@ -59,6 +59,8 @@
   40 pass、`tests/test-install.sh` 33 pass；commit `a5cb27b`，squash 合并为 `7e3262b`。
 - **安装器版本语义**：`install.sh` / `install.ps1` 不在 release 资产里，固定从 `main` raw URL 取（修好立即生效）；
   二进制资产跟 tag 走。`git checkout v0.1.0` 的安装器可能比 `main` 旧，属预期，修安装器只改 `main`。
+- **文档收尾**：PATH 契约与安装器版本语义已随 PR #5 合并（squash `f6f18de80a5afd797f50992931984c082f71ca01`）；
+  `ARCHITECTURE/install.md` 里的契约即当前实现。
 - **git**：本工具已独立成仓（`tools/svg_grid/.git`，remote `github.com/nihaoWX/svg_grid`）；
   根仓库 `.gitignore` 排除 `tools/` ⇒ **开发与提交一律用本目录的仓库**。
 - **黑盒验证**：四轮（`tests/s22_repro/out/skilltest{,2,3,4}/`）；R3 起 `--height`/`--rel-*` 不再出现。
@@ -154,9 +156,7 @@
   死白带判据、组图路线反转（`svg_grid` 优先 + `convert/` 建 crate）。
 # In Progress
 
-- **文档单（PATH 契约 + 版本语义）**：`ARCHITECTURE/install.md` 已补 Windows PATH 原始值/类型契约与安装器版本语义；
-  `PROGRESS.md` 已记录 `v0.1.0` 发布、tag 重建与 #4 PATH 修复；README 的 agent 提示词已确认未失效并补一句 PATH 类型保全。
-  **PR #5 待合并**；其余无进行中轮次。
+- 无进行中轮次。
 # Known Issues
 
 （只留**未决**项；机制见括号里的文件。已解决的不再保留——历史看账本与 git。）
