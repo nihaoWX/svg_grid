@@ -5,7 +5,7 @@
 | 层 | 入口 | 跑什么 | 什么时候用 |
 |---|---|---|---|
 | **源码层** | `cargo test`（**唯一一个测试目标** `tests/selftest/`，模块按主题：`compose/`、`labels/`、`layout/`、`transform/`、`warnings/`、`refs/`、`fonts/`、`doctor/`…） | 直接调库函数的细粒度断言 + doctor 的 CLI 行为 | 改代码时（编译期、秒级） |
-| **运行期层** | `svg_grid doctor` | 58 张真实语料的**全链路**（convert → compose → PNG） | 装好之后（`install.sh` 已把语料装到数据根） |
+| **运行期层** | `svg_grid doctor` | 58 张真实语料的**全链路**（convert → compose → PNG） | 装好之后（`scripts/install-from-source.sh` 已把语料装到数据根） |
 
 两层的 fixture 来源不同（源码层用手写最小 SVG；运行期层用真实绘图包产物），**但语义上都是自检**，
 所以不要再出现"compose_tests 是测试、doctor 是工具"这种切割：doctor 是自检的**运行期入口**，
@@ -68,7 +68,7 @@ svg_grid doctor [--fixtures <dir>] [--only <glob>] [--jobs <n>] [--json] [--keep
 
 1. `--fixtures <dir>`
 2. 环境变量 `SVG_GRID_FIXTURES`
-3. **数据根** `$HOME/svg_grid/fixtures`（`install.sh` 把语料同步到这里）
+3. **数据根** `$HOME/svg_grid/fixtures`（`scripts/install-from-source.sh` 把语料同步到这里）
 4. 仓库内开发用：`<exe dir>/../../tests/fixtures`（只在 `target/debug/…` 这类仓库构建里成立）
 
 1/2 是**显式**的：给了就照用，指错就报配置错（rc=3），不悄悄换一个语料跑；3/4 是**候选**，
@@ -99,8 +99,9 @@ svg_grid doctor [--fixtures <dir>] [--only <glob>] [--jobs <n>] [--json] [--keep
 
 1. `cargo test --offline` —— 单 crate 全绿（条数以 `PROGRESS.md` 的当前值为准）。
 2. `svg_grid doctor` —— `57 pass / 0 fail / 1 skip`（`matplotlib/mathtext` 是登记的 SKIP）。
-3. `./install.sh`，再 `sha256sum target/release/svg_grid ~/.local/bin/svg_grid` 核对两侧一致；
-   `install.sh --check` 同时也查 skill 副本是否与 `docs/general-figure-guide/` 逐字节相同。
+3. `bash scripts/install-from-source.sh`，再 `sha256sum target/release/svg_grid ~/.local/bin/svg_grid`
+   核对两侧一致；`--check` 同时查语料与字体。安装器自身的离线测试：`bash tests/test-install.sh` 与
+   `bash tests/test-install-release.sh`。
 4. 语料面：`pitfalls-manager verify`（黑盒跑全部 `round-data/*/test.py`）；只跑单轮时
    `python3 docs/PITFALLS/round-data/<Rxx>/test.py`——它必须有牙：把二进制指回修前版本（`SVG_GRID_BIN`
    /`SVG_GRID_PIN_BIN`）时要变红，缺依赖时要 rc=2 而不是静默跳过。

@@ -40,6 +40,11 @@
 - **账本**：由 `pitfalls-manager` 管理、按项目目录定位（**不写具体位置**），**R1–R67 已入账**；
   `link` 组 L1–L69；`round-data/R3…R67` 各有一份可跑证据。**2026-11-22 已 reanchor**：锚点 =
   `[tools/svg_grid, monorepo]`（旧 commit 只在 monorepo 里），`check` 0 条、`ids` 不变。
+- **2026-11-29 预编译发布 + 网络安装（PR #3，待合并）**：`.github/workflows/release.yml`（tag `v*`/手动；
+  `cargo test --release` 门；Linux musl + Windows msvc，固定资产名，`SHA256SUMS`，`softprops` latest；资产**仅二进制**）；
+  根 `install.sh`/`install.ps1` 只装预编译二进制（sha256 先验后写、`--check`/`--dry-run`，**不装 skill/语料/字体**）；
+  原根安装器迁到 `scripts/install-from-source.sh`（编译 + 二进制 + 语料 + 字体，无 skill）；README / `docs/install-windows.md` /
+  `ARCHITECTURE/install.md` 同步；新增 `tests/test-install{,-release}.sh` 离线测试。**合并 PR 后再 tag `v0.1.0` 发版。**
 - **git**：本工具已独立成仓（`tools/svg_grid/.git`，remote `github.com/nihaoWX/svg_grid`）；
   根仓库 `.gitignore` 排除 `tools/` ⇒ **开发与提交一律用本目录的仓库**。
 - **黑盒验证**：四轮（`tests/s22_repro/out/skilltest{,2,3,4}/`）；R3 起 `--height`/`--rel-*` 不再出现。
@@ -135,8 +140,8 @@
   死白带判据、组图路线反转（`svg_grid` 优先 + `convert/` 建 crate）。
 # In Progress
 
-- **无**（R67 + R66b 已收口；2026-11-25 用户决定收尾）。恢复开发时先跑 Next Steps 第 1 条的复核，
-  再从 Known Issues 挑（用户点名优先），照第 2 条的链条走（`query` → 修 → `record` → 删报告）。
+- **预编译发布 + 网络安装器（本分支）**：workflow、`install.sh`、`install.ps1`、源码安装器迁移、文档与离线测试已在
+  工作树完成并通过本地验证；**PR #3 待合并**，合并后才 tag 发版。其余无进行中轮次。
 # Known Issues
 
 （只留**未决**项；机制见括号里的文件。已解决的不再保留——历史看账本与 git。）
@@ -194,7 +199,7 @@
 1. **新会话从这里开始：先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。六缺陷、defs/pattern 语义、
    字母查重（四轮）、告警码、定义元素缩放、字符引用、克隆 id、非 XML 1.0 字符、文案偏移、paint transform、
    滤镜图元与字号、光源与溢出、内容域与 `<ellipse>`、墨迹判据、非有限值入口均已收口；**无进行中轮次**。
-   交付前全量复核：`cargo test`（789）、`svg_grid doctor` 57/0/1、`verify` rc=0、两副本指南 `diff -r`。
+   交付前全量复核：`cargo test`（815）、`svg_grid doctor` 57/0/1、`verify` rc=0、两副本指南 `diff -r`。
 2. **每轮都走同一条链**：动手前 `query <要改的位置> --repo <本工具目录>` 查历史 → 修 → `record` 入账 →
    删驱动文档 → 若本轮有改名/移动/拆分，**提交后 `link`**（否则悬空自检会报出来）。
    **语义分支先证后写**：改判据前先读 `usvg` 源码 + 用参考渲染器（resvg/cairosvg）实测"哪一边对"，

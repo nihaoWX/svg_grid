@@ -1,0 +1,171 @@
+name: release
+
+# Build the two fixed-name release assets, gate them on `cargo test --release`, and
+# publish a GitHub release. Asset names never carry the version, so the installers can
+# use `releases/latest/download/<name>` without an API call:
+#   svg_grid-x86_64-linux.tar.gz   (static musl: the svg_grid binary only)
+#   svg_grid-x86_64-windows.zip    (MSVC: svg_grid.exe only)
+#   SHA256SUMS                     (sha256sum format, checked by install.sh / install.ps1)
+# The agent skill is NOT packaged: it lives in the repository at docs/general-figure-guide/
+# and is copied by the using agent (see the README "给 agent 的提示词" section).
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build and publish (must start with v, e.g. v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: cargo test --release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release
+
+  linux-x86_64:
+    name: linux-x86_64 (musl)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - run: cargo build --release --target x86_64-unknown-linux-musl
+      - name: strip, stage and package
+        run: |
+          set -euo pipefail
+          strip target/x86_64-unknown-linux-musl/release/svg_grid
+          stage="$(mktemp -d)"
+          cp target/x86_64-unknown-linux-musl/release/svg_grid "$stage/svg_grid"
+          if find "$stage" \( -name '*.ttf' -o -name '*.otf' -o -name '*.ttc' \) | grep -q .; then
+            echo "::error::font files leaked into the release stage (proprietary fonts must never ship)"
+            exit 1
+          fi
+          tar -czf svg_grid-x86_64-linux.tar.gz -C "$stage" svg_grid
+          echo '--- archive contents ---'
+          tar -tzf svg_grid-x86_64-linux.tar.gz
+          rm -rf "$stage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: svg_grid-linux
+          path: svg_grid-x86_64-linux.tar.gz
+          if-no-files-found: error
+
+  windows-x86_64:
+    name: windows-x86_64 (msvc)
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - name: stage and package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $PWD 'stage'
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item 'target\release\svg_grid.exe' $stage
+          if (Get-ChildItem -Path $stage -Recurse -File | Where-Object { $_.Extension -in '.ttf', '.otf', '.ttc' }) {
+            throw "font files leaked into the release stage (proprietary fonts must never ship)"
+          }
+          Compress-Archive -Path (Join-Path $stage 'svg_grid.exe') `
+            -DestinationPath 'svg_grid-x86_64-windows.zip' -Force
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $PWD 'svg_grid-x86_64-windows.zip'))
+          try {
+            $zip.Entries | ForEach-Object { Write-Output $_.FullName }
+            if ($zip.Entries | Where-Object { $_.FullName -match '\.(ttf|otf|ttc)$' }) {
+              throw "font files leaked into the Windows zip"
+            }
+          } finally {
+            $zip.Dispose()
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: svg_grid-windows
+          path: svg_grid-x86_64-windows.zip
+          if-no-files-found: error
+
+  publish:
+    name: publish release
+    needs: [linux-x86_64, windows-x86_64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: check tag
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          case "$TAG" in
+            v*) ;;
+            *) echo "::error::release tag must start with v (got '$TAG')"; exit 1 ;;
+          esac
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: write SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum svg_grid-x86_64-linux.tar.gz svg_grid-x86_64-windows.zip > SHA256SUMS
+          cat SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: svg_grid ${{ inputs.tag || github.ref_name }}
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/svg_grid-x86_64-linux.tar.gz
+            dist/svg_grid-x86_64-windows.zip
+            dist/SHA256SUMS
+          body: |
+            `svg_grid ${{ inputs.tag || github.ref_name }}` — prebuilt binaries for two platforms.
+
+            Linux (x86_64, static musl):
+
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.sh | bash
+            ```
+
+            Windows (x86_64, PowerShell):
+
+            ```powershell
+            irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1 | iex
+            ```
+
+            Assets (fixed names, no version in the filename): `svg_grid-x86_64-linux.tar.gz`,
+            `svg_grid-x86_64-windows.zip`, and `SHA256SUMS`. Each archive holds the `svg_grid`
+            binary **only**.
+
+            The agent skill is **not** in this release: it lives in the repository at
+            `docs/general-figure-guide/` (`SKILL.md` + `references/`). Copy that directory into
+            your harness's skill directory and read `SKILL.md` before producing figures; see
+            the "给 agent 的提示词" section of the README.
+
+            The installers do **not** ship the test fixtures (`tests/fixtures`) or fonts: Arial and
+            Times New Roman are proprietary Microsoft fonts and are never redistributed. Install
+            those from source with `bash scripts/install-from-source.sh` (Windows:
+            `docs/install-windows.md`).

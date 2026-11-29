@@ -1,64 +1,44 @@
 #!/usr/bin/env bash
-# install.sh — the one command that puts svg_grid on this machine.
+# install.sh — network installer for the prebuilt svg_grid binary (Linux x86_64).
 #
-# Contract: ARCHITECTURE/install.md. Two artifacts, both idempotent, no symlinks:
-#   1) the ONE binary `svg_grid` — release-built from this crate (`src/convert/` is a
-#      module of it, so `svg_grid convert …` is a subcommand, not a second
-#      executable), copied into <prefix> (default ~/.local/bin);
-#   2) the skill that ships with it — the using side only (`SKILL.md` + `references/`),
-#      copied into the harness' skill dir: `~/.commandcode/skills/general-figure-guide/`
-#      by default, `<dir>/.commandcode/skills/…` with `--project <dir>` (copies, never
-#      symlinks: an external user has no dev tree to link back into).
-# Data (fixture corpus + font library) goes to `$HOME/svg_grid/` — the same data root a
-# `cargo run` uses. Re-run this after every change to the code OR the skill.
+#   curl -fsSL https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.sh | bash
+#   bash <(curl -fsSL https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.sh)
 #
-#   install.sh [--prefix <dir>] [--project <dir>] [--no-skill] [--no-fixtures]
-#              [--no-fonts] [--no-build] [--dry-run] [--check] [--help]
-#
-# Output is English, one fact per line. A failure exits non-zero with one sentence plus
-# a `Fix:` line. `--dry-run` writes nothing (R15 asserts exactly that).
+# Downloads the fixed-name release asset (svg_grid-x86_64-linux.tar.gz), verifies its
+# SHA256 against SHA256SUMS, and installs the single svg_grid binary. It does NOT install
+# fixtures, fonts, or the agent skill: Arial / Times New Roman are proprietary, and the
+# skill lives in the repository at docs/general-figure-guide/. For data and fonts install
+# from source with `bash scripts/install-from-source.sh`.
+# Pipe-safe: never reads $0 or BASH_SOURCE.
 set -euo pipefail
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-main_crate="$here"
-main_bin="$main_crate/target/release/svg_grid"
-fixtures_src="$here/tests/fixtures"
-font_script="$here/fontlib/setup.sh"
-# The skill shipped with the tool: using side only. Whitelist, never the whole dir —
-# ARCHITECTURE/, src/, docs/ would lead a using agent into development docs.
-skill_src="$here/docs/general-figure-guide"
-skill_files="SKILL.md references"
-# The converter used to be a separate crate installed as its own binary; since R42 it
-# is the `src/convert/` module, so an older `svg_grid_convert` left in <prefix> would
-# shadow nothing but confuse `command -v`. It is removed once and said out loud
-# (never silently).
-stale_convert="svg_grid_convert"
+REPO="nihaoWX/svg_grid"
+BASE="https://github.com/$REPO"
+RAW="https://raw.githubusercontent.com/$REPO/main"
+ASSET="svg_grid-x86_64-linux.tar.gz"
+
+tmpdir=""
+cleanup() { if [ -n "$tmpdir" ] && [ -d "$tmpdir" ]; then rm -rf -- "$tmpdir"; fi; }
+trap cleanup EXIT HUP INT TERM
 
 usage() {
   cat <<'EOF'
-usage: install.sh [--prefix <dir>] [--project <dir>] [--no-skill] [--no-fixtures]
-                  [--no-fonts] [--no-build] [--dry-run] [--check] [--help]
+usage: install.sh [--prefix <dir>] [--version <vX.Y.Z>] [--dry-run] [--check] [--help]
 
-Build svg_grid (release), copy that ONE binary into <prefix>, install the skill
-(general-figure-guide: SKILL.md + references/ only) into the harness' skill dir, then
-sync the fixture corpus and the font library into the data root $HOME/svg_grid. The
-dialect converter is a module of svg_grid (`svg_grid convert …`), so no second
-executable is installed — an older `svg_grid_convert` left in <prefix> by a previous
-install is removed and reported. Safe to re-run: the binary is overwritten, identical
-skill files and font files are left alone.
+Install the prebuilt svg_grid binary from a GitHub release. The binary is copied into
+<prefix> (default: $HOME/.local/bin). This installer installs the binary ONLY: it does
+NOT install fixtures, fonts, or the agent skill.
 
-  --prefix <dir>   where the binary goes (default: $HOME/.local/bin)
-  --project <dir>  install the skill into <dir>/.commandcode/skills/ instead of the
-                   global $HOME/.commandcode/skills (the binary still goes to <prefix>)
-  --no-skill       skip the skill step (binary + data only)
-  --no-fixtures    skip the fixture step (no corpus is installed; `doctor` then needs
-                   --fixtures or $SVG_GRID_FIXTURES)
-  --no-fonts       skip the font step (install the binary only)
-  --no-build       skip the build (use the release binary already in target/release)
-  --dry-run        print what would be done, write nothing
-  --check          read-only: verify the installed binary and skill, write nothing;
-                   exits 2 with a `fix:` line per item that is not satisfied
+  --prefix <dir>   where svg_grid goes (default: $HOME/.local/bin)
+  --version <tag>  install a specific release (vX.Y.Z; a missing leading v is added)
+  --dry-run        print the download URL and destination; write nothing
+  --check          compare the installed binary with the latest release; exit 0 if it is
+                   installed and current, 2 if absent or not current, 1 on a hard error
   -h, --help       print this text and exit 0
+
+The agent skill is not shipped in the release. It lives in the repository at
+docs/general-figure-guide/; see the "给 agent 的提示词" section of README.md.
+For fixtures and fonts, install from source: bash scripts/install-from-source.sh
 EOF
 }
 
@@ -71,8 +51,12 @@ die() { # die <one-line failure> <fix>
 canon() { # absolute path, no trailing slashes; the path need not exist
   local path="$1"
   case "$path" in
-    '~') path="$HOME" ;;
-    '~/'*) path="$HOME/${path#'~/'}" ;;
+    '~'|'~/'*)
+      [ -n "${HOME:-}" ] || die "cannot expand '~' because HOME is not set" "pass an absolute --prefix instead"
+      case "$path" in
+        '~') path="$HOME" ;;
+        *) path="$HOME/${path#'~/'}" ;;
+      esac ;;
   esac
   case "$path" in
     /*) ;;
@@ -81,372 +65,207 @@ canon() { # absolute path, no trailing slashes; the path need not exist
   if command -v realpath >/dev/null 2>&1; then
     realpath -m -- "$path"
   else
-    printf '%s\n' "${path%"${path##*[!/]}"}"
+    while [ "${path%/}" != "$path" ]; do path="${path%/}"; done
+    [ -n "$path" ] || path="/"
+    printf '%s\n' "$path"
   fi
 }
 
-count_faces() { # <dir> -> font files svg_grid would load (recursive, like fontdb)
-  if [ -d "$1" ]; then
-    find "$1" -type f \( -name '*.ttf' -o -name '*.otf' -o -name '*.ttc' \) 2>/dev/null |
-      wc -l | tr -d ' '
-  else
-    printf '0'
-  fi
-}
-
-count_svgs() { # <dir> -> corpus files (`doctor` registers *.svg)
-  if [ -d "$1" ]; then
-    find "$1" -type f -name '*.svg' 2>/dev/null | wc -l | tr -d ' '
-  else
-    printf '0'
-  fi
-}
-
-font_counts() { # stdin: setup.sh output -> "copied up-to-date missing" (empty if absent)
-  sed -n 's/^.*: \([0-9][0-9]*\) copied, \([0-9][0-9]*\) already up-to-date, \([0-9][0-9]*\) missing$/\1 \2 \3/p' |
-    tail -n 1
-}
-
-on_path() { # <dir> -> success when the directory is one of $PATH's entries
+on_path() {
   local want entry
   want="$(canon "$1")"
   local IFS=:
   for entry in $PATH; do
     [ -n "$entry" ] || continue
-    if [ "$(canon "$entry")" = "$want" ]; then
-      return 0
-    fi
+    [ "$(canon "$entry")" = "$want" ] && return 0
   done
   return 1
 }
 
 # ── arguments ───────────────────────────────────────────────────────────────────────
-[ -n "${HOME:-}" ] || die "HOME is not set" "export HOME=<your home directory>, then re-run install.sh"
-prefix="$HOME/.local/bin"
-do_build=1
-do_fixtures=1
-do_fonts=1
-do_skill=1
-project=""
-check=0
+prefix=""
+prefix_given=0
+version=""
+version_given=0
 dry_run=0
+check=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --prefix)
       [ $# -ge 2 ] || { printf 'install.sh: missing value for --prefix\n' >&2; usage >&2; exit 2; }
-      prefix="$2"; shift 2 ;;
-    --prefix=*) prefix="${1#--prefix=}"; shift ;;
-    --project)
-      [ $# -ge 2 ] || { printf 'install.sh: missing value for --project\n' >&2; usage >&2; exit 2; }
-      project="$2"; shift 2 ;;
-    --project=*) project="${1#--project=}"; shift ;;
-    --no-build) do_build=0; shift ;;
-    --no-fixtures) do_fixtures=0; shift ;;
-    --no-fonts) do_fonts=0; shift ;;
-    --no-skill) do_skill=0; shift ;;
-    --check) check=1; shift ;;
+      prefix="$2"; prefix_given=1; shift 2 ;;
+    --prefix=*) prefix="${1#--prefix=}"; prefix_given=1; shift ;;
+    --version)
+      [ $# -ge 2 ] || { printf 'install.sh: missing value for --version\n' >&2; usage >&2; exit 2; }
+      version="$2"; version_given=1; shift 2 ;;
+    --version=*) version="${1#--version=}"; version_given=1; shift ;;
     --dry-run) dry_run=1; shift ;;
+    --check) check=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'install.sh: unknown argument %s\n' "$1" >&2; usage >&2; exit 2 ;;
   esac
 done
 
-[ -n "$prefix" ] || { printf 'install.sh: empty --prefix\n' >&2; exit 2; }
+if [ "$prefix_given" -eq 1 ]; then
+  [ -n "$prefix" ] || { printf 'install.sh: empty --prefix\n' >&2; exit 2; }
+else
+  [ -n "${HOME:-}" ] || die "HOME is not set and no --prefix was given" "export HOME=<your home directory>, or pass --prefix <dir>"
+  prefix="$HOME/.local/bin"
+fi
+if [ "$version_given" -eq 1 ] && [ -z "$version" ]; then
+  printf 'install.sh: empty --version\n' >&2
+  exit 2
+fi
 prefix="$(canon "$prefix")"
-data_root="$(canon "$HOME/svg_grid/fontlib")"
-fixtures_dst="$(canon "$HOME/svg_grid/fixtures")"
-
-# ── skill paths (source is fixed; destination depends on --project) ─────────────────
-skill_name=""
-skill_dest=""
-skills_root=""
-skill_scope=""
-if [ "$do_skill" -eq 1 ]; then
-  [ -f "$skill_src/SKILL.md" ] ||
-    die "skill step: $skill_src/SKILL.md is missing" \
-      "restore tools/svg_grid/docs/general-figure-guide (it is tracked in git)"
-  [ -d "$skill_src/references" ] ||
-    die "skill step: $skill_src/references/ is missing" \
-      "restore tools/svg_grid/docs/general-figure-guide/references (it is tracked in git)"
-  skill_name="$(sed -n 's/^name:[[:space:]]*//p' "$skill_src/SKILL.md" | head -n 1 | sed 's/[[:space:]]*$//')"
-  [ -n "$skill_name" ] ||
-    die "skill step: $skill_src/SKILL.md has no 'name:' in its frontmatter" \
-      "add 'name: <skill name>' to the frontmatter; the installed dir name must equal it"
-  if [ -n "$project" ]; then
-    [ -d "$project" ] ||
-      die "--project $project is not an existing directory" \
-        "pass a real project dir, e.g. --project tools/svg_grid"
-    project="$(canon "$project")"
-    skills_root="$project/.commandcode/skills"
-    skill_scope="project"
-  else
-    skills_root="$HOME/.commandcode/skills"
-    skill_scope="global"
-  fi
-  skill_dest="$skills_root/$skill_name"
+if [ -n "$version" ]; then
+  case "$version" in v*) ;; *) version="v$version" ;; esac
 fi
 
-sha_of() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum -- "$1" | cut -d' ' -f1
-  elif command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 -- "$1" | cut -d' ' -f1
-  else
-    cksum -- "$1" | cut -d' ' -f1
-  fi
-}
+# ── platform ────────────────────────────────────────────────────────────────────────
+os="$(uname -s 2>/dev/null || true)"
+arch="$(uname -m 2>/dev/null || true)"
+case "$os" in
+  Linux) ;;
+  Darwin)
+    die "prebuilt svg_grid binaries are published for Linux x86_64 and Windows x86_64 only (there is no macOS asset)" \
+      "on macOS install from source: git clone https://github.com/$REPO && bash scripts/install-from-source.sh" ;;
+  *)
+    die "unsupported operating system '$os' (prebuilt binaries exist for Linux x86_64 and Windows x86_64)" \
+      "on other systems install from source: bash scripts/install-from-source.sh" ;;
+esac
+case "$arch" in
+  x86_64|amd64) ;;
+  aarch64|arm64)
+    die "Linux $arch is not yet supported (only x86_64 prebuilt binaries are published)" \
+      "install from source instead: git clone https://github.com/$REPO && bash scripts/install-from-source.sh" ;;
+  *)
+    die "unsupported CPU architecture '$arch' (only x86_64 is published)" \
+      "install from source instead: git clone https://github.com/$REPO && bash scripts/install-from-source.sh" ;;
+esac
 
-# Copy the whitelist (SKILL.md + references/) into <dir> — never the whole source dir.
-stage_skill() {
-  for entry in $skill_files; do
-    cp -Rp -- "$skill_src/$entry" "$1/" ||
-      die "cannot copy $skill_src/$entry" "check that $1 is writable"
-  done
-}
+if [ -n "$version" ]; then
+  download_base="$BASE/releases/download/$version"
+else
+  download_base="$BASE/releases/latest/download"
+fi
 
-# ── --check: read-only verification, never builds, never writes ─────────────────────
+# ── --dry-run: print the plan, write nothing, download nothing ───────────────────────
+if [ "$dry_run" -eq 1 ]; then
+  printf 'dry-run: no files will be written\n'
+  printf 'dry-run: asset      %s/%s\n' "$download_base" "$ASSET"
+  printf 'dry-run: checksums  %s/SHA256SUMS\n' "$download_base"
+  printf 'dry-run: binary     %s/svg_grid\n' "$prefix"
+  printf 'dry-run: note       binary only; fixtures, fonts and the skill are not installed\n'
+  exit 0
+fi
+
+# ── --check: compare the installed binary with the latest release ────────────────────
 if [ "$check" -eq 1 ]; then
-  bad=0
-  fail_item() {
-    bad=$((bad + 1))
-    printf 'FAIL: %s\n' "$1"
-    shift
-    for line in "$@"; do printf '  %s\n' "$line"; done
-  }
-
-  if [ ! -e "$prefix/svg_grid" ]; then
-    fail_item "no binary at $prefix/svg_grid" \
-      "why:  the skill drives this command; without it nothing runs" \
-      "fix:  bash $here/install.sh"
-  elif [ ! -x "$prefix/svg_grid" ]; then
-    fail_item "binary $prefix/svg_grid is not executable" "fix:  bash $here/install.sh"
-  elif [ ! -f "$main_bin" ]; then
-    fail_item "no build artifact at $main_bin — cannot tell whether the installed binary is current" \
-      "why:  --check never builds; it compares against the last release build" \
-      "fix:  bash $here/install.sh    (builds first, then installs)"
-  elif [ "$(sha_of "$main_bin")" != "$(sha_of "$prefix/svg_grid")" ]; then
-    fail_item "binary $prefix/svg_grid is stale (installed != build artifact $main_bin)" \
-      "why:  src/ changed after the last install" \
-      "fix:  bash $here/install.sh"
+  command -v curl >/dev/null 2>&1 ||
+    die "curl not found (needed to ask GitHub for the latest release)" "install curl, then re-run: install.sh --check"
+  installed_bin="$prefix/svg_grid"
+  if [ ! -x "$installed_bin" ]; then
+    printf 'binary: absent (%s)\n' "$installed_bin"
+    printf 'latest: not checked (no installed binary)\n'
+    printf 'Fix: install it with: curl -fsSL %s/install.sh | bash\n' "$RAW" >&2
+    exit 2
+  fi
+  latest_url="$(curl -fsSIL -o /dev/null -w '%{url_effective}' "$BASE/releases/latest" 2>/dev/null)" ||
+    die "cannot determine the latest release (GitHub did not answer)" "check your network connection, then re-run: install.sh --check"
+  latest_tag="${latest_url##*/}"
+  case "$latest_tag" in
+    v*) ;;
+    *) die "cannot determine the latest release tag (got '$latest_tag')" "check your network connection, then re-run: install.sh --check" ;;
+  esac
+  installed_line="$("$installed_bin" --version 2>/dev/null)" ||
+    die "the installed binary does not run: $installed_bin" "reinstall it: curl -fsSL $RAW/install.sh | bash"
+  installed_ver="${installed_line##* }"
+  latest_ver="${latest_tag#v}"
+  printf 'installed: %s (%s)\n' "$installed_line" "$installed_bin"
+  printf 'latest:    %s\n' "$latest_tag"
+  if on_path "$prefix"; then
+    printf 'PATH:      %s is on PATH\n' "$prefix"
   else
-    printf 'OK: binary    %s  (== build artifact)\n' "$prefix/svg_grid"
+    printf 'PATH:      %s is not on PATH (informational; add it with: export PATH="%s:$PATH")\n' "$prefix" "$prefix"
   fi
+  if [ "$installed_ver" = "$latest_ver" ]; then
+    printf 'status:    up to date\n'
+    exit 0
+  fi
+  printf 'status:    not up to date (%s installed, %s available)\n' "$installed_ver" "$latest_ver"
+  printf 'Fix: re-run the installer: curl -fsSL %s/install.sh | bash\n' "$RAW" >&2
+  exit 2
+fi
 
-  if [ "$do_skill" -eq 0 ]; then
-    printf 'note: skill     skipped (--no-skill)\n'
-  elif [ -L "$skill_dest" ]; then
-    fail_item "skill $skill_dest is a symlink" \
-      "why:  installs are copies — a link breaks once the dev tree moves or is absent" \
-      "fix:  rm -f $skill_dest && bash $here/install.sh"
-  elif [ ! -d "$skill_dest" ]; then
-    fail_item "no skill installed at $skill_dest" \
-      "why:  the harness scans $skills_root and will not find $skill_name" \
-      "fix:  bash $here/install.sh"
+# ── dependencies ────────────────────────────────────────────────────────────────────
+missing=""
+for cmd in curl tar; do
+  command -v "$cmd" >/dev/null 2>&1 || missing="$missing $cmd"
+done
+[ -z "$missing" ] ||
+  die "missing required command(s):$missing" "install them (Debian/Ubuntu: apt-get install curl tar), then re-run the installer"
+sha_kind=""
+if command -v sha256sum >/dev/null 2>&1; then
+  sha_kind="sha256sum"
+elif command -v shasum >/dev/null 2>&1; then
+  sha_kind="shasum"
+else
+  die "no SHA-256 tool found (need sha256sum or shasum)" "install coreutils (sha256sum) or perl (shasum), then re-run the installer"
+fi
+sha_of() {
+  if [ "$sha_kind" = "sha256sum" ]; then
+    sha256sum -- "$1" | cut -d' ' -f1
   else
-    stage="$(mktemp -d)" || die "mktemp -d failed" "check that the temp dir is writable"
-    stage_skill "$stage"
-    if diff -r -- "$stage" "$skill_dest" >/dev/null 2>&1; then
-      printf 'OK: skill     %s  (byte-identical to SKILL.md + references/)\n' "$skill_dest"
-    else
-      extra="$( (cd "$skill_dest" && find . -type f -print) | while IFS= read -r rel; do
-                  [ -e "$stage/$rel" ] || printf '%s ' "${rel#./}"; done)"
-      differ="$( (cd "$stage" && find . -type f -print) | while IFS= read -r rel; do
-                  if [ ! -e "$skill_dest/$rel" ]; then printf '%s (missing) ' "${rel#./}"
-                  elif ! cmp -s -- "$skill_dest/$rel" "$stage/$rel"; then printf '%s ' "${rel#./}"; fi
-                done)"
-      if [ -n "$extra" ]; then
-        fail_item "skill $skill_dest ships files it must not have: $extra" \
-          "why:  the installed skill is SKILL.md + references/ only; dev-side files (ARCHITECTURE*/, src/, docs/, PROGRESS.md) lead a using agent into dev docs" \
-          "fix:  bash $here/install.sh    (replaces the whole dir)"
-      fi
-      if [ -n "$differ" ]; then
-        fail_item "skill $skill_dest is not byte-identical to the source: $differ" \
-          "why:  the installed skill is a copy; edits to SKILL.md / references/ do not propagate" \
-          "fix:  bash $here/install.sh"
-      fi
-      [ -n "$extra$differ" ] || fail_item "skill $skill_dest differs from the source" \
-        "fix:  bash $here/install.sh"
-    fi
-    rm -rf -- "$stage"
+    shasum -a 256 -- "$1" | cut -d' ' -f1
   fi
+}
 
-  if [ "$do_skill" -eq 1 ]; then
-    case "$skill_dest" in
-      "$skills_root/$skill_name") printf 'OK: location  %s  (%s)\n' "$skills_root" "$skill_scope" ;;
-      *) fail_item "$skill_dest is not $skills_root/$skill_name" \
-           "why:  a harness only discovers skills at <root>/.commandcode/skills/<SKILL.md name>" ;;
-    esac
+# ── download + verify (nothing is installed before the checksum matches) ─────────────
+tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/svg_grid-install.XXXXXX")" ||
+  die "cannot create a temporary directory" "check that ${TMPDIR:-/tmp} is writable"
+archive="$tmpdir/$ASSET"
+sums="$tmpdir/SHA256SUMS"
+download() { # <url> <file>
+  if ! curl -fsSL "$1" > "$2"; then
+    die "download failed: $1" "check your network connection, then re-run the installer (or pass --version <vX.Y.Z>)"
   fi
+}
+download "$download_base/$ASSET" "$archive"
+download "$download_base/SHA256SUMS" "$sums"
 
-  [ "$bad" -eq 0 ] || exit 2
-  exit 0
-fi
+expected="$(awk -v name="$ASSET" '{ n=$2; sub(/^\*/, "", n); if (n == name) { print tolower($1); exit } }' "$sums" | tr -d '\r')"
+[ -n "$expected" ] ||
+  die "SHA256SUMS has no entry for $ASSET" "the release is incomplete; download the asset manually from $BASE/releases"
+actual="$(sha_of "$archive")"
+[ "$actual" = "$expected" ] ||
+  die "SHA256 mismatch for $ASSET (expected $expected, got $actual) - nothing was installed" \
+    "re-download; if it persists the release asset itself is corrupt"
 
-# ── 1. build the one crate in release (src/convert is a module of it) ──────────────
-if [ "$do_build" -eq 0 ]; then
-  [ "$dry_run" -eq 0 ] || printf 'dry-run: would skip the build (--no-build)\n'
-else
-  command -v cargo >/dev/null 2>&1 ||
-    die "cargo not found (needed to build the release binary)" \
-      "install Rust (https://rustup.rs) or source ~/.cargo/env, then re-run install.sh"
-  if [ "$dry_run" -eq 1 ]; then
-    printf 'dry-run: would build svg_grid in %s (cargo build --release --offline; src/convert is part of the crate)\n' "$main_crate"
-  else
-    build_log=""
-    if ! build_log="$(cd "$main_crate" && cargo build --release --offline 2>&1)"; then
-      printf '%s\n' "$build_log" >&2
-      die "build failed in $main_crate (cargo build --release --offline)" \
-        "fix the compile errors above, then re-run install.sh"
-    fi
-  fi
-fi
+# ── extract + validate the archive layout ───────────────────────────────────────────
+mkdir -p "$tmpdir/extract"
+tar -xzf "$archive" -C "$tmpdir/extract" ||
+  die "cannot extract $ASSET (corrupt or not a tar.gz)" "download the asset manually from $BASE/releases and inspect it"
+staged="$tmpdir/extract"
+[ -f "$staged/svg_grid" ] ||
+  die "the archive has no svg_grid binary" "download the asset manually from $BASE/releases and inspect it"
 
-# The binary must exist before anything is copied.
-if [ ! -f "$main_bin" ]; then
-  if [ "$do_build" -eq 1 ] && [ "$dry_run" -eq 0 ]; then
-    die "the build produced no binary at $main_bin" "run cargo build --release --offline in $here and re-run install.sh"
-  fi
-  if [ "$do_build" -eq 0 ]; then
-    die "no release binary at $main_bin (--no-build)" "drop --no-build so install.sh builds it"
-  fi
-fi
+# ── install the binary ──────────────────────────────────────────────────────────────
+mkdir -p -- "$prefix" || die "cannot create the install directory $prefix" "pass a writable --prefix, or create $prefix yourself"
+cp -f -- "$staged/svg_grid" "$prefix/svg_grid" || die "cannot copy the binary into $prefix" "check that $prefix is writable"
+chmod 0755 "$prefix/svg_grid" || die "cannot make $prefix/svg_grid executable" "check the permissions of $prefix"
 
-# ── 2. install the one binary (and drop a stale svg_grid_convert) ────────────────────
-stale_line=""
-if [ "$dry_run" -eq 1 ]; then
-  printf 'dry-run: would install svg_grid -> %s/svg_grid\n' "$prefix"
-  if [ -e "$prefix/$stale_convert" ]; then
-    printf 'dry-run: would remove the stale %s/%s (the converter is compiled into svg_grid)\n' \
-      "$prefix" "$stale_convert"
-  fi
-else
-  mkdir -p -- "$prefix" ||
-    die "cannot create the install directory $prefix" "pass a writable --prefix, or create $prefix yourself"
-  cp -f -- "$main_bin" "$prefix/svg_grid" ||
-    die "cannot copy $main_bin into $prefix" "check that $prefix is writable and not read-only"
-  chmod 0755 "$prefix/svg_grid" ||
-    die "cannot make $prefix/svg_grid executable" "check the permissions of $prefix"
-  if [ -e "$prefix/$stale_convert" ]; then
-    rm -f -- "$prefix/$stale_convert" ||
-      die "cannot remove the stale $prefix/$stale_convert" "remove it yourself, then re-run install.sh"
-    stale_line="removed stale: $prefix/$stale_convert (svg_grid convert replaces it)"
-  fi
-fi
-
-# ── 3. fixture corpus (the data root `doctor` reads by default) ─────────────────────
-fixtures_line=""
-if [ "$do_fixtures" -eq 0 ]; then
-  [ "$dry_run" -eq 0 ] || printf 'dry-run: would skip the fixture step (--no-fixtures)\n'
-  fixtures_line="fixtures: skipped (--no-fixtures)"
-else
-  [ -d "$fixtures_src" ] ||
-    die "fixture step: $fixtures_src is missing" "restore tools/svg_grid/tests/fixtures (it is tracked in git)"
-  command -v rsync >/dev/null 2>&1 ||
-    die "rsync not found (needed to install the fixture corpus)" \
-      "install rsync (Debian/Ubuntu: apt-get install rsync), then re-run install.sh"
-  if [ "$dry_run" -eq 1 ]; then
-    printf 'dry-run: would sync %s files from %s -> %s (rsync -a --delete)\n' \
-      "$(count_svgs "$fixtures_src")" "$fixtures_src" "$fixtures_dst"
-  else
-    mkdir -p -- "$fixtures_dst" ||
-      die "cannot create the fixture directory $fixtures_dst" "check that $HOME/svg_grid is writable"
-    rsync -a --delete -- "$fixtures_src/" "$fixtures_dst/" ||
-      die "fixture step: cannot sync $fixtures_src into $fixtures_dst" \
-        "check that $HOME/svg_grid is writable and rsync is complete"
-  fi
-  fixtures_line="fixtures: $(count_svgs "$fixtures_dst") files in $fixtures_dst"
-fi
-
-# ── 4. font library (the data root svg_grid reads by default) ───────────────────────
-font_line=""
-if [ "$do_fonts" -eq 0 ]; then
-  [ "$dry_run" -eq 0 ] || printf 'dry-run: would skip the font step (--no-fonts)\n'
-  font_line="fonts: skipped (--no-fonts)"
-else
-  [ -f "$font_script" ] ||
-    die "font step: $font_script is missing" "restore tools/svg_grid/fontlib/setup.sh (it is tracked in git)"
-  font_args=(--dir "$data_root")
-  if [ "$dry_run" -eq 1 ]; then
-    font_args+=(--dry-run)
-  fi
-  font_log=""
-  if ! font_log="$(bash "$font_script" "${font_args[@]}" 2>&1)"; then
-    printf '%s\n' "$font_log" >&2
-    if [ "$dry_run" -eq 1 ]; then
-      die "font step: the font library would stay incomplete (faces listed above)" \
-        "install Arial and Times New Roman (Debian/Ubuntu: ttf-mscorefonts-installer), then re-run install.sh"
-    fi
-    die "font step: could not fill $data_root (faces listed above)" \
-      "install Arial and Times New Roman (Debian/Ubuntu: ttf-mscorefonts-installer), then re-run install.sh"
-  fi
-  counts="$(printf '%s\n' "$font_log" | font_counts)"
-  if [ -n "$counts" ]; then
-    read -r copied up_to_date missing <<<"$counts"
-  else
-    copied="0"; up_to_date="$(count_faces "$data_root")"; missing="0"
-  fi
-  faces="$(count_faces "$data_root")"
-  if [ "$dry_run" -eq 1 ]; then
-    printf 'dry-run: fontlib %s would hold %s faces (would copy %s, already up-to-date %s, missing %s)\n' \
-      "$data_root" "$((faces + copied))" "$copied" "$up_to_date" "$missing"
-  fi
-  font_line="fonts: $faces faces in $data_root (copied $copied, already up-to-date $up_to_date)"
-fi
-
-# ── 5. the skill shipped with the tool (whitelist copy into the harness skill dir) ───
-skill_line=""
-if [ "$do_skill" -eq 0 ]; then
-  [ "$dry_run" -eq 0 ] || printf 'dry-run: would skip the skill step (--no-skill)\n'
-  skill_line="skill: skipped (--no-skill)"
-elif [ "$dry_run" -eq 1 ]; then
-  printf 'dry-run: would install skill %s -> %s (SKILL.md + references/, %s)\n' \
-    "$skill_name" "$skill_dest" "$skill_scope"
-else
-  mkdir -p -- "$skills_root" ||
-    die "cannot create the skill dir $skills_root" "check that its parent directory is writable"
-  stage_new="$(mktemp -d "$skills_root/.staging-$skill_name.XXXXXX")" ||
-    die "cannot stage the skill inside $skills_root" "check that $skills_root is writable"
-  stage_skill "$stage_new"
-  if [ -d "$skill_dest" ] && diff -r -- "$stage_new" "$skill_dest" >/dev/null 2>&1; then
-    rm -rf -- "$stage_new"
-    skill_state="up to date"
-  else
-    old=""
-    if [ -e "$skill_dest" ]; then
-      old="$skills_root/.old-$skill_name.$$"
-      rm -rf -- "$old" 2>/dev/null || true
-      mv -- "$skill_dest" "$old" ||
-        die "cannot move the old skill $skill_dest out of the way" "check the permissions of $skills_root"
-    fi
-    if ! mv -- "$stage_new" "$skill_dest"; then
-      [ -z "$old" ] || mv -- "$old" "$skill_dest" 2>/dev/null || true
-      die "cannot move the new skill into $skill_dest" "check that $skills_root is on a writable filesystem"
-    fi
-    [ -z "$old" ] || rm -rf -- "$old"
-    skill_state="installed"
-  fi
-  skill_line="skill: $skill_name -> $skill_dest ($skill_state, $(find "$skill_dest" -type f | wc -l | tr -d ' ') files, $skill_scope)"
-fi
-
-# ── 6. report ────────────────────────────────────────────────────────────────────────
-if on_path "$prefix"; then
-  path_line="PATH: $prefix is on PATH"
-else
-  path_line="PATH: $prefix is not on PATH - add it with: export PATH=\"$prefix:\$PATH\""
-fi
-
-if [ "$dry_run" -eq 1 ]; then
-  printf '%s\n' "$path_line"
-  exit 0
-fi
-version="$("$prefix/svg_grid" --version)" ||
+# ── report ─────────────────────────────────────────────────────────────────────────
+installed_line="$("$prefix/svg_grid" --version)" ||
   die "the installed binary does not run: $prefix/svg_grid" "check it with: $prefix/svg_grid --version"
-printf '%s\n' "$version"
-printf 'installed: %s (svg_grid)\n' "$prefix"
-if [ -n "$stale_line" ]; then
-  printf '%s\n' "$stale_line"
+printf '%s\n' "$installed_line"
+printf 'installed: %s/svg_grid\n' "$prefix"
+if on_path "$prefix"; then
+  printf 'PATH: %s is on PATH\n' "$prefix"
+else
+  printf 'PATH: %s is not on PATH - add it with: export PATH="%s:$PATH"\n' "$prefix" "$prefix"
 fi
-printf '%s\n' "$skill_line"
-printf '%s\n' "$fixtures_line"
-printf '%s\n' "$font_line"
-printf '%s\n' "$path_line"
+printf 'note: this installer installs the svg_grid binary only.\n'
+printf 'note: the agent skill is NOT in the release; it lives at docs/general-figure-guide/ in the repository.\n'
+printf 'note: see the "给 agent 的提示词" section of README.md before producing figures.\n'
+printf 'note: fixtures and fonts are NOT installed (Arial / Times New Roman are proprietary).\n'
+printf 'note: for the data and fonts, install from source: bash scripts/install-from-source.sh\n'

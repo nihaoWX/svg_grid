@@ -26,8 +26,8 @@ svg_grid --version                          # 版本，stdout，退出 0
   R42 起转换器是主库的模块 `src/convert/`（此前是独立 crate + 独立 `svg_grid_convert` 二进制，已删除）：
   `src/cli/convert.rs` 是薄壳（`svg_grid::convert::cli::run_args_as`），`plot-grid`/`doctor` 走进程内调用。
   `pub mod convert` 是**给 bin 用的内部模块**（bin crate 无法 `pub(crate)` 访问 lib），不是对外 API 承诺。
-  ⇒ `doctor` 不需要"找外部 convert 二进制"，那个 `exit 3` 分支早已消失；`install.sh` 只装一个二进制
-  （仍会清理旧机器上残留的 `svg_grid_convert` 并报告）。
+  ⇒ `doctor` 不需要"找外部 convert 二进制"，那个 `exit 3` 分支早已消失；网络安装器与源码安装器都只装一个
+  `svg_grid` 二进制（源码安装器仍会清理旧机器上残留的 `svg_grid_convert` 并报告）。
 
 - 参数**有意保持少**，且每个参数都要么有智能默认、要么是"用户真要改才传"的旋钮；
   文档/skill 里**不再复述**参数语义（`--help` 是唯一权威）。
@@ -113,8 +113,9 @@ note: …                                                 # 每个输入恰好�
 - 仓库内的 `tools/svg_grid/fontlib/` 只存 `README.md` + `setup.sh`（字体文件不入库）；
   `setup.sh [--dir <目标>]`（默认就是数据根）把本机字体复制进去 —— **安装脚本复用同一个脚本**，
   于是"开发时跑的"与"装完跑的"读的是**同一个目录**，不会各读各的。
-- **Windows** 没有 `install.sh`（bash + rsync 的分叉不维护）：二进制同样在本机编译，数据根/字体/语料/skill
-  由用户按 `docs/install-windows.md` 手动就位。文本里写数据根一律用 `<home>/svg_grid`，不写死 `~/`。
+- **Windows** 用 `install.ps1` 装预编译二进制并加**用户级** `PATH`；需要语料/字体时按 `docs/install-windows.md`
+  本机编译 `cargo build --release` 并手动就位（或 Git Bash 里跑 `scripts/install-from-source.sh`）。
+  skill 不在任何安装器里，由 agent 按 README“给 agent 的提示词”复制。文本里写数据根一律用 `<home>/svg_grid`，不写死 `~/`。
 
 ## 单测要求
 
