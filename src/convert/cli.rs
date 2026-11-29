@@ -1,8 +1,8 @@
 //! `svg_grid convert` CLI: argument parsing, reporting and file orchestration.
 //!
 //! ```text
-//! svg_grid convert --input PANEL.svg --output PANEL.tagged.svg [--report] [--force]
-//! svg_grid convert --input PANEL.svg --check [--report]
+//! svg_grid convert --input PANEL.svg --output PANEL.tagged.svg [--report] [--report-traced] [--force]
+//! svg_grid convert --input PANEL.svg --check [--report] [--report-traced]
 //! ```
 //!
 //! Exit codes: `0` success/compatible, `1` incompatible input or error.
@@ -42,6 +42,7 @@ pub const FLAGS: &[(&str, &[&str])] = &[
     ("--output", &["-o"]),
     ("--check", &[]),
     ("--report", &[]),
+    ("--report-traced", &[]),
     ("--force", &["-f"]),
     ("--verbose", &[]),
 ];
@@ -79,6 +80,7 @@ fn real_main(prog: &str, args: &[String]) -> Result<(), String> {
             "--output" | "-o" => output = Some(PathBuf::from(take_value(args, &mut index, &flag)?)),
             "--check" => options.check = true,
             "--report" => options.report = true,
+            "--report-traced" => options.report_traced = true,
             "--force" | "-f" => options.force = true,
             "--verbose" => options.verbose = true,
             "--help" | "-h" => {
@@ -111,12 +113,14 @@ fn take_value(args: &[String], index: &mut usize, flag: &str) -> Result<String, 
 /// The usage block, spelled with the caller's own name (`svg_grid convert`).
 fn usage(prog: &str) -> String {
     format!(
-        "usage: {prog} --input PANEL.svg [--output OUT.svg] [--check] [--report] [--force]
+        "usage: {prog} --input PANEL.svg [--output OUT.svg] [--check] [--report] [--report-traced] [--force]
 
   --input  <path>   source SVG produced by R (svglite/ggplot2)        [required]
   --output <path>   destination tagged SVG                            [required unless --check]
   --check           only run the compatibility check and print a report; write nothing
   --report          print the per-node / conversion report to stdout
+  --report-traced   print a read-only report of groups that look like outlined text
+                    (for a dry run combine with --check; never alters the SVG)
   --force           re-run conversion even if the input already looks converted
                     (also completes a half-finished product: a panel box without
                     the matching data-scale grouping)
@@ -176,6 +180,9 @@ pub fn run_in(
                     ),
                 );
                 print_canvas_hint(out, &canvas);
+                if options.report_traced {
+                    print_traced_report(out, err, prog, input, &source);
+                }
                 return Ok(());
             }
 
@@ -216,6 +223,9 @@ pub fn run_in(
             if options.report {
                 print_canvas_hint(out, &canvas);
             }
+            if options.report_traced {
+                print_traced_report(out, err, prog, input, &source);
+            }
             Ok(())
         }
         Conversion::Incompatible(findings) => {
@@ -251,6 +261,9 @@ pub fn run_in(
                 emit(out, format_args!("  text marks:  {}", done.report.texts));
                 emit(out, format_args!("  point marks: {}", done.report.circles));
                 print_canvas_hint(out, &done.report.canvas);
+                if options.report_traced {
+                    print_traced_report(out, err, prog, input, &source);
+                }
                 return Ok(());
             }
 
@@ -264,6 +277,9 @@ pub fn run_in(
                 print_report(out, &done.report, output);
                 print_canvas_hint(out, &done.report.canvas);
             }
+            if options.report_traced {
+                print_traced_report(out, err, prog, input, &source);
+            }
             Ok(())
         }
     }
@@ -273,6 +289,31 @@ pub fn run_in(
 /// the conversion, so the error is dropped (the exit code is unaffected).
 fn emit(out: &mut dyn Write, line: std::fmt::Arguments<'_>) {
     let _ = writeln!(out, "{line}");
+}
+
+/// Print the read-only text-outline report. Detection has its own parse pass and
+/// cannot affect the conversion result or exit code: a failure here is only a
+/// missing report on stderr.
+fn print_traced_report(
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+    prog: &str,
+    input: &Path,
+    source: &str,
+) {
+    match crate::convert::traced::detect_source(source) {
+        Ok(report) => {
+            let path = input.display().to_string();
+            emit(out, format_args!("traced-text report for {path}"));
+            for line in crate::convert::traced::render(&path, &report).lines() {
+                emit(out, format_args!("{line}"));
+            }
+        }
+        Err(error) => emit(
+            err,
+            format_args!("{prog}: traced-text report unavailable: {error}"),
+        ),
+    }
 }
 
 fn print_incompat_report(out: &mut dyn Write, findings: &[Finding]) {
@@ -377,6 +418,7 @@ mod tests {
                 "--output",
                 "--check",
                 "--report",
+                "--report-traced",
                 "--force",
                 "--verbose"
             ]

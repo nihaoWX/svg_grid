@@ -129,6 +129,13 @@ fn every_warning_code_still_matches_its_message() {
             }])
             .expect("a dangling url(#…) warns")],
         ),
+        (
+            "W10",
+            vec![
+                "1 input contains outlined text (15 groups); only outlined glyphs stretch, not real <text>.".to_string(),
+                "2 inputs contain outlined text (3 groups); only outlined glyphs stretch, not real <text>.".to_string(),
+            ],
+        ),
         ("V1", vec![converter_style_warning()]),
     ];
 

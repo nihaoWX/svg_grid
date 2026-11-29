@@ -52,6 +52,7 @@ pub(crate) const FLAGS: &[(&str, &[&str])] = &[
     ("--font-dir", &[]),
     ("--list-fonts", &[]),
     ("--verbose", &[]),
+    ("--traced-text", &[]),
 ];
 
 /// Flags handled *before* any value is taken, so they must also appear in `--help`.
@@ -108,9 +109,12 @@ pub(crate) struct PlotGridArgs {
     /// `None` → `$SVG_GRID_FONT_DIR`, else the data root (`$HOME/svg_grid/fontlib`).
     pub font_dir: Option<PathBuf>,
     pub list_fonts: bool,
-    /// `--verbose`: print the W1–W9 non-fatal diagnostics to stderr. Off by
-    /// default, so a successful run writes only its outputs.
+    /// `--verbose`: print the W1–W10 non-fatal diagnostics to stderr. Off by
+    /// default, so a successful run prints only W7 and W10.
     pub verbose: bool,
+    /// `--traced-text`: print the W10 glyph-outline "necessary information" line.
+    /// On by default; `=off` mutes it. This never changes rendering.
+    pub traced_text: bool,
     /// `--plan`: print the resolved layout on stdout and exit, writing nothing
     /// (`ARCHITECTURE/cli.md` §`--plan`). Read-only by contract, so it rejects
     /// every output flag instead of silently ignoring one.
@@ -159,6 +163,7 @@ impl Default for PlotGridArgs {
             font_dir: None,
             list_fonts: false,
             verbose: false,
+            traced_text: true,
             plan: false,
         }
     }
@@ -183,7 +188,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Invocation, CliError> {
         "help" => Ok(Invocation::Help),
         "plot-grid" => Ok(Invocation::PlotGrid(Box::new(parse_plot_grid(rest)?))),
         "doctor" => Ok(Invocation::Doctor(Box::new(super::doctor::parse(rest)?))),
-        // `convert` parses its own flags (`--input/--output/--check/--report/--force`,
+        // `convert` parses its own flags (`--input/--output/--check/--report/--report-traced/--force`,
         // plus `-i/-o/-f`): the converter library's parser is the single
         // implementation, so no value is inspected here. `-h/--help` was already
         // handled above (it prints svg_grid's help, exit 0).
@@ -198,6 +203,13 @@ fn parse_plot_grid(rest: &[String]) -> Result<PlotGridArgs, CliError> {
 
     while index < rest.len() {
         let raw = rest[index].as_str();
+        // `--traced-text` is the one documented `=value` flag; accept it before
+        // `canonical()` (which requires the exact bare token).
+        if let Some(value) = raw.strip_prefix("--traced-text=") {
+            args.traced_text = parse_traced_text(value)?;
+            index += 1;
+            continue;
+        }
         let Some(flag) = canonical(raw) else {
             return Err(CliError::usage(format!("unknown flag {raw:?}")));
         };
@@ -313,6 +325,7 @@ fn parse_plot_grid(rest: &[String]) -> Result<PlotGridArgs, CliError> {
             "--label-fontface" => args.label_fontface = value.to_string(),
             "--label-colour" => args.label_colour = value.to_string(),
             "--font-dir" => args.font_dir = Some(PathBuf::from(value)),
+            "--traced-text" => args.traced_text = parse_traced_text(value)?,
             // Not reachable: `every_registered_flag_is_implemented` proves that every entry of
             // `FLAGS` has an arm here, and an unknown token never gets this far.
             other => unreachable!("flag {other} has no parser arm"),
@@ -367,6 +380,16 @@ pub(super) fn take_value<'a>(
     match rest.get(index + 1) {
         Some(next) if !is_flag_like(next) => Ok(next.as_str()),
         _ => Err(CliError::usage(format!("missing value for {flag}"))),
+    }
+}
+
+fn parse_traced_text(value: &str) -> Result<bool, CliError> {
+    match value {
+        "on" => Ok(true),
+        "off" => Ok(false),
+        _ => Err(CliError::usage(format!(
+            "--traced-text must be on or off, got {value:?}"
+        ))),
     }
 }
 

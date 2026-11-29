@@ -12,6 +12,10 @@ resvg = { version = "0.47.0", default-features = false, features = ["text", "ras
 # could not be read at all. fontdb's `fontconfig` (enabled by resvg's `system-fonts`)
 # is deliberately NOT enabled: this tool never looks at the host's fonts.
 fontdb = { version = "0.23", default-features = false, features = ["fs"] }
+# `traced.rs` reads a face's cap-height to turn a candidate glyph height into an
+# estimated font size. The parser is already in resvg's tree; naming it directly
+# keeps the detector independent of resvg's raster pipeline (it never renders).
+ttf-parser = "0.25"
 # `doctor` counts the non-white pixels of the PNG it just produced (a fully white
 # raster means the run painted nothing), so it decodes PNG itself.
 png = "0.18"

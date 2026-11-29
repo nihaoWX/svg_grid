@@ -63,6 +63,7 @@ mod scan;
 mod self_check;
 mod stroke;
 mod tag;
+pub(crate) mod traced;
 mod transform;
 mod translate;
 mod units;

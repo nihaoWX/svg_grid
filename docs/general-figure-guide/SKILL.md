@@ -119,8 +119,9 @@ svg_grid plot-grid --input tagged/A.svg --input tagged/B.svg --output row1.svg -
 3. 面板**拿不到独立 `.svg`**，只能以会话内对象（ggplot/grob）组合。
 
 回退路线**必须**检查输出非空白——cowplot 在本机实测过静默产出全白图。
-`plot-grid` 跑完**先看 stderr**，但**必须加 `--verbose`**——默认成功路径 stderr 是空的，W1–W9 与
-`note:` 只有加这个 flag 才展开（除 W3/W8 是**硬错误**外，告警一律非致命、只说"发生了什么/为什么/怎么修"）。
+`plot-grid` 跑完**先看 stderr**。默认成功路径只打 **W7（值被原文保留）与 W10（输入含文字转曲）** 两类
+"必要信息"，其余 W1–W6/W9 与 `note:` 只有加 `--verbose` 才展开（除 W3/W8 是**硬错误**外，告警一律非致命、
+只说"发生了什么/为什么/怎么修"）。
 
 **组什么图（原则 2、3）**：
 
@@ -179,7 +180,7 @@ svg_grid plot-grid --input tagged/A.svg --input tagged/B.svg --output row1.svg -
 | 字号 | 整体偏小（以已发表图为参照，而非"填满画布"）；换算到纸面 ≥ 5–6 pt | `references/01_canvas_layout.md` |
 | 图例 | 放**坐标轴右侧外侧**，不放图内（图内易与数据/标签重叠）；**窄格要先算右外距**，否则被右缘静默裁 | `references/01_canvas_layout.md` |
 | 防重叠 | 长 y 轴标签预留边距或改共享轴，**不得触左缘、不得侵入相邻 panel**；多列图先划列，文字越栏**死白带查不到**、须做 bbox 两两检查 | `references/01_canvas_layout.md` |
-| 配色 | 现代期刊风、colorblind-safe、低饱和互补；避免通篇灰冷暗沉的"老气"感 | `references/03_color.md` |
+| 配色 | 低明度、中等饱和、colorblind-safe、视觉权重均衡；色彩要实、有分量，避免发灰发淡显得图空 | `references/03_color.md` |
 | 代码组图 | **默认 `svg_grid`**（`plot-grid`，文件级、保留矢量）；**走不通才回退 cowplot**；serif 字体 | `references/02a_svg_grid_assembly.md`（首选）、`references/02b_cowplot_assembly.md`（回退） |
 | 命名/存放 | 正图 `Figure x`、补充 `Figure Sx`（**含空格**）；扁平存放 | `references/04_manuscript_integration.md` |
 | 正文插入 | md 图片语法（引用 png）；图与图注放在**本节文字下方**（不是上方） | `references/04_manuscript_integration.md` |
@@ -193,7 +194,7 @@ svg_grid plot-grid --input tagged/A.svg --input tagged/B.svg --output row1.svg -
 |---|---|
 | `references/00_native_plots.md` | **panel 从哪来**：分析→原生出图函数对照表（单细胞/bulk/热图/突变/网络/统计图层）、手绘例外的判据、`# native:` 留痕、出图端最小代码 |
 | `references/01_canvas_layout.md` | 画布比例与 dpi、面板字母的位置/字体/尺寸实测值、字号、间距、防重叠 |
-| `references/02a_svg_grid_assembly.md` | **首选**：`svg_grid` 文件级矢量组图——转换器流水线、格子比例约束、面板按目标格子尺寸出图、svg+位图混合、跑完必须读 stderr（`--verbose` 展开告警）、交付前核查 |
+| `references/02a_svg_grid_assembly.md` | **首选**：`svg_grid` 文件级矢量组图——转换器流水线、格子比例约束、面板按目标格子尺寸出图、svg+位图混合、文字转曲（W10）识别与两条处置策略、跑完必须读 stderr（`--verbose` 展开告警）、交付前核查 |
 | `references/02b_cowplot_assembly.md` | **回退**：R + cowplot 对象级组图代码范式（仅当 02a 的三条判据成立） |
 | `references/03_color.md` | 配色原则与可用色板 |
 | `references/04_manuscript_integration.md` | png+svg 成对输出、命名规范、目录结构、正文插入位置、图注格式（正图 vs 补充图） |

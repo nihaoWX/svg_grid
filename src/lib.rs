@@ -32,8 +32,8 @@ pub(crate) use label_conflicts::validate_label_conflicts;
 pub use label_letters::normalize_label;
 pub use layout::Margins;
 pub use plan::{
-    plan_grid, plan_grid_with_diagnostics, plan_grid_with_labels, GridPlan, GridRequest,
-    PlannedInput,
+    plan_grid, plan_grid_with_diagnostics, plan_grid_with_labels, plan_grid_with_labels_and_traced,
+    GridPlan, GridRequest, PlannedInput,
 };
 pub use raster::{
     data_root_font_dir, default_font_dir, font_families, load_font_database, render_svg_to_avif,
@@ -148,17 +148,27 @@ pub struct LabelSpec {
 }
 
 /// Compose the panels and write the requested outputs. Non-fatal diagnostics are
-/// collected but **not printed**: stderr stays empty on a successful run, matching
-/// the CLI default. Use [`plot_grid_with_diagnostics`] to opt into the W1–W9
-/// warning surface (`--verbose`).
+/// collected but only W7 and W10 print by default (the two "necessary information"
+/// classes); the rest stay behind [`plot_grid_with_diagnostics`] and `--verbose`.
 pub fn plot_grid(spec: PlotGridSpec) -> Result<()> {
     plot_grid_with_diagnostics(spec, false)
 }
 
 /// [`plot_grid`] with explicit control over the non-fatal diagnostics: when
-/// `verbose` is true, W1–W9 and their shared cause notes are printed to stderr
+/// `verbose` is true, W1–W10 and their shared cause notes are printed to stderr
 /// after the output is written. The exit code and the output bytes never change.
 pub fn plot_grid_with_diagnostics(spec: PlotGridSpec, verbose: bool) -> Result<()> {
+    plot_grid_with_diagnostics_and_traced(spec, verbose, true)
+}
+
+/// [`plot_grid_with_diagnostics`] with an explicit glyph-outline detection
+/// switch (`--traced-text=off`). Detection is on by default; the flag only
+/// selects whether W10 is collected and printed, never how anything is rendered.
+pub fn plot_grid_with_diagnostics_and_traced(
+    spec: PlotGridSpec,
+    verbose: bool,
+    detect_traced: bool,
+) -> Result<()> {
     // Attributes the composer could not rewrite but deliberately kept verbatim
     // (W7: a malformed `<path d>` or a non-finite/overflowing numeric attribute).
     // `prepare` normalizes the inputs, so the collector has to exist before it.
@@ -177,6 +187,7 @@ pub fn plot_grid_with_diagnostics(spec: PlotGridSpec, verbose: bool) -> Result<(
             normalize: spec.normalize.clone(),
         },
         &mut passthroughs,
+        detect_traced,
     )?;
     let drawn: Vec<bool> = prepared.iter().map(Option::is_some).collect();
 
@@ -207,8 +218,9 @@ pub fn plot_grid_with_diagnostics(spec: PlotGridSpec, verbose: bool) -> Result<(
     // Gathered before the inputs are consumed and flushed after writing.
     let mut warnings = warnings::Warnings::default();
     // In-memory auto-conversion of untagged inputs happened inside `prepare`; its
-    // converter warnings join the same `--verbose` channel as W1–W9.
+    // converter warnings join the same `--verbose` channel as W1–W10.
     collect_auto_conversion_diagnostics(&spec.inputs, &prepared, &mut warnings);
+    warnings.collect_traced(&spec.inputs, &prepared);
     collect_warnings(
         &spec,
         &prepared,
@@ -280,6 +292,7 @@ pub fn plot_grid_with_diagnostics(spec: PlotGridSpec, verbose: bool) -> Result<(
             panel,
             canvas,
             auto_converted: _,
+            traced: _,
         }) = input
         else {
             // A spacer draws nothing, but an explicit `--labels` entry for this

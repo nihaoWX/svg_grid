@@ -27,8 +27,10 @@ pub(crate) struct PreparedInput {
     pub(crate) canvas: geom::Rect,
     /// `Some` when the source had no panel box and was converted in memory; the
     /// converter's non-fatal warnings travel with it so the CLI can emit them
-    /// through the same `--verbose` channel as W1–W9.
+    /// through the same `--verbose` channel as W1–W10.
     pub(crate) auto_converted: Option<Vec<String>>,
+    /// Read-only glyph-outline detection on the original, pre-conversion tree.
+    pub(crate) traced: Option<crate::convert::traced::TracedReport>,
 }
 
 /// The layout half of a `plot-grid` call: everything that decides the geometry, and
@@ -125,6 +127,7 @@ impl PlannedInput {
 pub(crate) fn prepare(
     request: &GridRequest,
     passthroughs: &mut warnings::Passthroughs,
+    detect_traced: bool,
 ) -> Result<(Vec<Option<PreparedInput>>, layout::GridLayout)> {
     if request.inputs.is_empty() {
         return Err(SvgGridError::InvalidInput(
@@ -147,6 +150,12 @@ pub(crate) fn prepare(
         };
         let svg = input::read_svg(input_path)?;
         let mut root = dom::parse(&svg)?;
+        // Detect on the original source text: the plot-grid DOM is a different
+        // tree (and auto-conversion would hide the source grouping). A parse
+        // failure here must never fail composition; it only means no report.
+        let traced = detect_traced
+            .then(|| crate::convert::traced::detect_source(&svg).ok())
+            .flatten();
         // Untagged inputs (an R/matplotlib SVG straight from the graphics device)
         // are converted **in memory** first. The source file is only ever read:
         // `convert` takes the text and returns text, so there is no temp file and
@@ -188,6 +197,7 @@ pub(crate) fn prepare(
             panel,
             canvas,
             auto_converted,
+            traced,
         }));
     }
 
@@ -213,7 +223,7 @@ pub(crate) fn prepare(
 /// same cell arithmetic — and only reports the result, so the numbers it prints are
 /// the numbers the real run applies.
 pub fn plan_grid(request: GridRequest) -> Result<GridPlan> {
-    plan_grid_checked(request, None, false)
+    plan_grid_checked(request, None, false, true)
 }
 
 /// [`plan_grid`] with the same explicit diagnostics switch as
@@ -221,7 +231,7 @@ pub fn plan_grid(request: GridRequest) -> Result<GridPlan> {
 /// `verbose` is true, the converter warnings from an in-memory auto-conversion
 /// are printed to stderr. The **stdout** `--plan` contract is untouched.
 pub fn plan_grid_with_diagnostics(request: GridRequest, verbose: bool) -> Result<GridPlan> {
-    plan_grid_checked(request, None, verbose)
+    plan_grid_checked(request, None, verbose, true)
 }
 
 /// [`plan_grid`] that also validates the label request (D5 W3): `--plan` must
@@ -233,21 +243,35 @@ pub fn plan_grid_with_labels(
     labels: Option<&LabelSpec>,
     verbose: bool,
 ) -> Result<GridPlan> {
-    plan_grid_checked(request, labels, verbose)
+    plan_grid_checked(request, labels, verbose, true)
+}
+
+/// [`plan_grid_with_labels`] with an explicit glyph-outline detection switch
+/// (`--traced-text=off`). Detection is on by default; it only selects whether
+/// the necessary-information line is emitted.
+pub fn plan_grid_with_labels_and_traced(
+    request: GridRequest,
+    labels: Option<&LabelSpec>,
+    verbose: bool,
+    detect_traced: bool,
+) -> Result<GridPlan> {
+    plan_grid_checked(request, labels, verbose, detect_traced)
 }
 
 fn plan_grid_checked(
     request: GridRequest,
     labels: Option<&LabelSpec>,
     verbose: bool,
+    detect_traced: bool,
 ) -> Result<GridPlan> {
     // `--plan` does not render, so it keeps the W7 attributes silent exactly like
     // before this round; the collector exists only to satisfy `prepare`'s contract.
     let mut passthroughs = warnings::Passthroughs::default();
-    let (prepared, grid) = prepare(&request, &mut passthroughs)?;
+    let (prepared, grid) = prepare(&request, &mut passthroughs, detect_traced)?;
     crate::validate_label_conflicts(&prepared, labels)?;
     let mut warnings = warnings::Warnings::default();
     collect_auto_conversion_diagnostics(&request.inputs, &prepared, &mut warnings);
+    warnings.collect_traced(&request.inputs, &prepared);
     let mut inputs = Vec::with_capacity(request.inputs.len());
     for (index, item) in prepared.iter().enumerate() {
         let cell = grid.cells[index];

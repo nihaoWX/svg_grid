@@ -189,6 +189,14 @@ pub fn flatten_path(d: &str, tolerance: f32, transform: &Affine) -> Result<Vec<S
 }
 
 /// Tokenise `d` into `(command, arguments)` pairs, expanding implicit repeats.
+///
+/// Exposed to `traced.rs` so the dry-run detector can fingerprint the raw
+/// command/control-point sequence without a second, divergent parser. Not part
+/// of the conversion path.
+pub(crate) fn segments(d: &str) -> Result<Vec<(u8, Vec<f32>)>, String> {
+    tokenize(d)
+}
+
 fn tokenize(d: &str) -> Result<Vec<(u8, Vec<f32>)>, String> {
     let bytes = d.as_bytes();
     let mut index = 0usize;

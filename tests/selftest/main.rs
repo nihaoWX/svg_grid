@@ -26,5 +26,7 @@ mod labels;
 mod layout;
 mod refs;
 mod textref;
+mod traced_report;
+mod traced_text_warning;
 mod transform;
 mod warnings;

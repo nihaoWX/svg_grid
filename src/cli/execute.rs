@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 
 use svg_grid::{
     auto_label_top_band, auto_labels, default_font_dir, font_families, format_number,
-    plan_grid_with_labels, plot_grid_with_diagnostics, render_svg_to_avif_with_fonts,
-    render_svg_to_png_with_dpi_with_fonts, AlignMode, GridPlan, GridRequest, LabelSize, LabelSpec,
-    PlannedInput, PlotGridSpec, SvgInput,
+    plan_grid_with_labels_and_traced, plot_grid_with_diagnostics_and_traced,
+    render_svg_to_avif_with_fonts, render_svg_to_png_with_dpi_with_fonts, AlignMode, GridPlan,
+    GridRequest, LabelSize, LabelSpec, PlannedInput, PlotGridSpec, SvgInput,
 };
 
 use super::parse::{LabelSizeValue, PlotGridArgs};
@@ -86,10 +86,11 @@ pub(crate) fn run(args: PlotGridArgs) -> Result<(), CliError> {
     // contract (`ARCHITECTURE/cli.md` §`--plan`): no output path is resolved, the
     // font library is never consulted, no file is opened for writing.
     if args.plan {
-        print_plan(&plan_grid_with_labels(
+        print_plan(&plan_grid_with_labels_and_traced(
             request,
             label_spec.as_ref(),
             args.verbose,
+            args.traced_text,
         )?);
         return Ok(());
     }
@@ -125,8 +126,9 @@ pub(crate) fn run(args: PlotGridArgs) -> Result<(), CliError> {
     // `--verbose` gates the library's non-fatal diagnostics; capture it before the
     // argument struct is consumed below.
     let verbose = args.verbose;
+    let traced_text = args.traced_text;
 
-    plot_grid_with_diagnostics(
+    plot_grid_with_diagnostics_and_traced(
         PlotGridSpec {
             inputs: request.inputs,
             output_svg: output_svg.clone(),
@@ -145,6 +147,7 @@ pub(crate) fn run(args: PlotGridArgs) -> Result<(), CliError> {
             font_families: families,
         },
         verbose,
+        traced_text,
     )?;
 
     if let Some(output_png) = args.output_png {
