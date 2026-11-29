@@ -51,7 +51,7 @@
   `svg_grid` / `svg_grid.exe`（无字体、无 fixtures）；CI `release.yml` run `46284032031` success。
 - **tag 重建过一次**：第一次 tag 指向 `a978aa2` 时 `test` job 因 runner 缺 Arial / Times New Roman 而红（11 个 selftest）；
   策略定为"缺字体显式跳过"（`tests/selftest/font_registry.rs` 的 `FONT_DEPENDENT_TESTS` 恰好 11 个 +
-  `font_dependent_tests_are_exactly_registered` 集合守卫）；远端旧 tag `72837b9`（→ `a978aa2`，无 release）已删，
+  `font_dependent_tests_are_exactly_registered` 集合守卫）；远端旧 tag `72837b96c486e9af5d175678b15992538c12a763`（→ `a978aa2ee79b680584d550e5a23ed4feea75841b`，无 release）已删，
   新 tag 打在 `c7246e3`。
 - **#4 PATH 类型修复**：`install.ps1` 改为按 `HKCU\Environment\Path` 原始串/原始类型读写（`DoNotExpandEnvironmentNames`
   + `Registry.SetValue(..., $kind)`），不再用会恒写 `REG_SZ` 的 `SetEnvironmentVariable`；真机 `REG_EXPAND_SZ` 实验由 spv
