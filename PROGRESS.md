@@ -40,7 +40,7 @@
 - **账本**：由 `pitfalls-manager` 管理、按项目目录定位（**不写具体位置**），**R1–R67 已入账**；
   `link` 组 L1–L69；`round-data/R3…R67` 各有一份可跑证据。**2026-11-22 已 reanchor**：锚点 =
   `[tools/svg_grid, monorepo]`（旧 commit 只在 monorepo 里），`check` 0 条、`ids` 不变。
-- **2026-11-29 预编译发布 + 网络安装（工作树，PR 待开）**：`.github/workflows/release.yml`（tag `v*`/手动；
+- **2026-11-29 预编译发布 + 网络安装（PR #3，待合并）**：`.github/workflows/release.yml`（tag `v*`/手动；
   `cargo test --release` 门；Linux musl + Windows msvc，固定资产名，`SHA256SUMS`，`softprops` latest；资产**仅二进制**）；
   根 `install.sh`/`install.ps1` 只装预编译二进制（sha256 先验后写、`--check`/`--dry-run`，**不装 skill/语料/字体**）；
   原根安装器迁到 `scripts/install-from-source.sh`（编译 + 二进制 + 语料 + 字体，无 skill）；README / `docs/install-windows.md` /
@@ -141,7 +141,7 @@
 # In Progress
 
 - **预编译发布 + 网络安装器（本分支）**：workflow、`install.sh`、`install.ps1`、源码安装器迁移、文档与离线测试已在
-  工作树完成并通过本地验证；**PR 待开/待合并**，合并后才 tag 发版。其余无进行中轮次。
+  工作树完成并通过本地验证；**PR #3 待合并**，合并后才 tag 发版。其余无进行中轮次。
 # Known Issues
 
 （只留**未决**项；机制见括号里的文件。已解决的不再保留——历史看账本与 git。）
