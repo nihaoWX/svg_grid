@@ -28,8 +28,10 @@
 - **文字转曲检测（2026-11-29）**：`src/convert/traced.rs` 只读检测转换前的树；三档判据（结构/重复/形状聚类为
   强证据，行基线/样式/字距为中证据，字体 cap-height 为可选佐证）。`convert --report-traced` 打逐候选报告；
   `plot-grid` 默认把 high 聚合为一行 W10，`--verbose` 展开逐候选与两条处置策略，`--traced-text=off` 静默。
-  **不改 `data-scale`/渲染/产物字节**。五个 raw 夹具命中 15/24/17/11/21；环标签（aspect<0.28）与白填充散点
-  标记为有意漏报，BACE1_A 仍差 5 个未解释（见 PR 证据）。
+  **不改 `data-scale`/渲染/产物字节**。五个 raw 夹具报出 15/24/17/11/21 个候选组；环标签（aspect<0.28）与
+  白填充散点标记为有意漏报。**合并 PR #2 时 spv 复算**：文件级召回 5/5、真 `<text>` 组误报 0、`plot-grid` 与
+  `convert` 产物与 `3eae74e` 逐字节相同、干净输入 stderr 0 字节；组级召回的分母以
+  `ARCHITECTURE/convert.md` §8 的表为准（约 47–62%，PR 正文早期的 15/18、21/26 是统计口径错误）。
 - **成品交付前检查**：`scripts/check_deliverable.py`（薄壳 + `deliverable_checks/` 包）两条检查（死白带 /
   外框 2 px 墨迹 = 0），`--selftest` 自证；判据唯一来源见 `ARCHITECTURE/check-deliverable.md`。
 - **文档**：`docs/general-figure-guide/` = 本工具自带的组图 skill（首选 `02a` = `svg_grid`，回退 `02b` = cowplot；

@@ -145,3 +145,17 @@ limitingConeAngle/specularExponent、`feDiffuseLighting` surfaceScale/diffuseCon
 - **已知边界**：环形配体标签这类极宽字（aspect 0.16–0.21）会被 bbox 门排除；白填充散点标记会被填充门排除；
   这两类都是**有意偏保守**（宁可漏报，不把普通几何误报成文字）。检测器不做 OCR、不做字形还原、不推断
   字体/字符。
+
+- **实测召回（2026-11-29，`tests/user_tests/raw/pandamap_*`，合并 PR #2 时逐文件复算）**：分母是"组内只有
+  `<path>` 的 `text_N` 组"（XML 解析统计），不是"`text_N` 组总数减真 `<text>` 组"，两者不等：
+
+  | 夹具 | 候选组 | 真 `<text>` 组 | 报出 | 组级召回 |
+  |---|---|---|---|---|
+  | `pandamap_ALB_A.svg` | 32 | 14 | 15 | 15/32 |
+  | `pandamap_ALB_B.svg` | 39 | 11 | 24 | 24/39 |
+  | `pandamap_ALB_C.svg` | 33 | 10 | 17 | 17/33 |
+  | `pandamap_ALB_D.svg` | 23 | 10 | 11 | 11/23 |
+  | `pandamap_BACE1_A.svg` | 45 | 13 | 21 | 21/45 |
+
+  **文件级召回 5/5**（每个夹具都打出 W10 行），**真 `<text>` 组误报 0**。引用这几个数字时请用本表——
+  PR #2 正文里那组"15/18、21/26"来自一次统计口径错误（把候选组数当成了总数减真文字数）。
