@@ -49,11 +49,34 @@ install.ps1  [-Prefix <dir>] [-Version <vX.Y.Z>] [-DryRun] [-Check] [-Help]
 | 默认二进制位置 | Linux `~/.local/bin/svg_grid`；Windows `%LOCALAPPDATA%\Programs\svg_grid\svg_grid.exe` |
 | 校验 | 先下载资产与 `SHA256SUMS`，**校验通过才开始写**；不匹配/缺条目 ⇒ 非零退出，**一个已装文件都不动** |
 | 幂等 | 重复跑覆盖二进制；Windows 的 `PATH` 已有就不重复加 |
+| Windows `PATH` 写入 | 按注册表**原始值**读写：读 `HKCU\Environment\Path` 的未展开串与值类型（`REG_SZ`/`REG_EXPAND_SZ`），写回保留原类型；**禁止** `[Environment]::SetEnvironmentVariable('Path', …)`（恒写 `REG_SZ`，会把别人 PATH 里的 `%USERPROFILE%` 写死）。这是安装器唯一会改用户全局状态的地方，影响面在安装目录之外 |
 | `--version` | 装指定 tag（缺 `v` 前缀自动补）；默认 `releases/latest` |
 | `--dry-run` | 只打印将下载的 URL 与安装位置，**零写入、零下载** |
 | `--check` | 只读：已装 `svg_grid --version` vs 最新 tag；一致 rc=0，**未安装或不是最新 rc=2**，查询/运行失败 rc=1；PATH 行只是提示，不影响退出码 |
 | 数据与 skill | **都不装**：结束语明确说明并指向 `docs/general-figure-guide/`、README 提示词，以及源码安装 |
 | 失败 | 英文一句话 + `Fix:`；非零退出 |
+
+### Windows `PATH` 写入契约（#4）
+
+- 读**原始串**：`RegistryKey.GetValue('Path', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)`。
+  不能用 `Registry.GetValue` 或 `Get-ItemProperty`——它们默认展开 `REG_EXPAND_SZ`，会把别人 PATH 里的
+  `%USERPROFILE%`/`%LOCALAPPDATA%` 变成字面路径（即使随后保留了类型，展开也已发生）。
+- 读**原始类型**：`GetValueKind('Path')`；写回用
+  `[Microsoft.Win32.Registry]::SetValue('HKEY_CURRENT_USER\Environment', 'Path', $newPath, $kind)`，
+  `REG_SZ` 仍是 `REG_SZ`，`REG_EXPAND_SZ` 仍是 `REG_EXPAND_SZ`；值不存在时才默认 `ExpandString`。
+- 已有条目的去重/追加逻辑不变；比较时用原始串，**不展开**任何已有条目。
+- 这是安装器**唯一**会改用户全局状态的操作；写坏的影响面在安装目录之外。静态守卫在
+  `tests/test-install-release.sh`，真机类型保全实验由操作者在 Windows PowerShell 5.1 完成。
+
+### 安装器与二进制的版本语义
+
+- `install.sh` / `install.ps1` **不在 release 资产里**；安装命令固定从 `main` 的 raw URL 取
+  （`https://raw.githubusercontent.com/nihaoWX/svg_grid/main/...`）。因此安装器修好后**立即对所有人生效**，
+  不需要重发 release。
+- **二进制资产跟 tag 走**：`v0.1.0` 的资产只由该 tag 指向的 commit 在 CI 构建（workflow 的 checkout 用
+  `${{ inputs.tag || github.ref }}`）。
+- 所以 `git checkout v0.1.0` 拿到的 `install.ps1` 可能比 `main` 旧，这是**预期行为**，不是 bug；
+  修安装器只需要改 `main`，不要去"修"旧 tag 里的副本。
 
 ## 源码安装器契约（`scripts/install-from-source.sh`）
 

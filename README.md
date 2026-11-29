@@ -65,6 +65,7 @@ Windows 为 `%USERPROFILE%\svg_grid\`，里面只有 `fontlib/`（字体）与 `
 >
 > 1. **`svg_grid` 二进制**。安装脚本已经装好，先用 `svg_grid --version` 验证；如果命令不存在，把
 >    `~/.local/bin`（Windows 为 `%LOCALAPPDATA%\Programs\svg_grid`）加入 PATH，或重新运行安装脚本。
+>    Windows 安装器会保留你原有 PATH 条目的类型（`REG_SZ`/`REG_EXPAND_SZ`），不会改写别人的条目。
 > 2. **`general-figure-guide` skill**。它**不在 release 里**，在仓库的 `docs/general-figure-guide/`
 >    （只有 `SKILL.md` + `references/`，自包含，不含开发文档）。请把整个目录复制到你**自己的 harness
 >    skill 目录**；具体路径取决于你使用的客户端，例如 CommandCode 是 `~/.commandcode/skills/`，

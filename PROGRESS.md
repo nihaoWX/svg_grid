@@ -12,7 +12,7 @@
   + `stroke-width` + `rotate(a,x,y)`（`<path>` R5 起；分界见 `ARCHITECTURE/tag-protocol.md`）。
   布局语义 cowplot 式（`--height` 可省、`--rel-*` 是倍数、省略即按面板纵横比零变形、`--input none` 垫片、
   `rel_*` fail-closed）；`--normalize-input-max-side` 归一化（几何/`font-size`/`stroke-width`/`style` 长度/
-  `textLength` 一起缩）。**测试 815 项**（507 lib + 62 main + 246 selftest，R42 起单 crate）全绿，
+  `textLength` 一起缩）。**测试 816 项**（507 lib + 62 main + 247 selftest，R42 起单 crate）全绿，
   `fmt`/`clippy -D warnings` 干净。
 - **`doctor` 全量**：**57 pass / 0 fail / 1 skip**（`matplotlib/mathtext` 按 MANIFEST 计 SKIP）。
 - **告警 W1–W10**：W1–W6/W9 **非致命**（只走 stderr、**默认静音**，`--verbose` 才展开；退出码与产物字节都不变），
@@ -40,11 +40,25 @@
 - **账本**：由 `pitfalls-manager` 管理、按项目目录定位（**不写具体位置**），**R1–R67 已入账**；
   `link` 组 L1–L69；`round-data/R3…R67` 各有一份可跑证据。**2026-11-22 已 reanchor**：锚点 =
   `[tools/svg_grid, monorepo]`（旧 commit 只在 monorepo 里），`check` 0 条、`ids` 不变。
-- **2026-11-29 预编译发布 + 网络安装（PR #3，待合并）**：`.github/workflows/release.yml`（tag `v*`/手动；
+- **2026-11-29/30 预编译发布 + 网络安装（PR #3 已合并 `a978aa2`，`v0.1.0` 已发布）**：`.github/workflows/release.yml`（tag `v*`/手动；
   `cargo test --release` 门；Linux musl + Windows msvc，固定资产名，`SHA256SUMS`，`softprops` latest；资产**仅二进制**）；
   根 `install.sh`/`install.ps1` 只装预编译二进制（sha256 先验后写、`--check`/`--dry-run`，**不装 skill/语料/字体**）；
   原根安装器迁到 `scripts/install-from-source.sh`（编译 + 二进制 + 语料 + 字体，无 skill）；README / `docs/install-windows.md` /
-  `ARCHITECTURE/install.md` 同步；新增 `tests/test-install{,-release}.sh` 离线测试。**合并 PR 后再 tag `v0.1.0` 发版。**
+  `ARCHITECTURE/install.md` 同步；新增 `tests/test-install{,-release}.sh` 离线测试。
+- **`v0.1.0` 发布记录**：annotated tag `v0.1.0`（tag object `e560158d686672fafbafccac057ab1de87be1bea`）→
+  `c7246e31fe45021bcffe109976cc814b710c016b`；三资产 `svg_grid-x86_64-linux.tar.gz` 2,817,055 B（≈2.69 MiB）、
+  `svg_grid-x86_64-windows.zip` 2,703,949 B（≈2.58 MiB）、`SHA256SUMS` 189 B；`sha256sum -c` 全 OK；包内只有
+  `svg_grid` / `svg_grid.exe`（无字体、无 fixtures）；CI `release.yml` run `46284032031` success。
+- **tag 重建过一次**：第一次 tag 指向 `a978aa2` 时 `test` job 因 runner 缺 Arial / Times New Roman 而红（11 个 selftest）；
+  策略定为"缺字体显式跳过"（`tests/selftest/font_registry.rs` 的 `FONT_DEPENDENT_TESTS` 恰好 11 个 +
+  `font_dependent_tests_are_exactly_registered` 集合守卫）；远端旧 tag `72837b96c486e9af5d175678b15992538c12a763`（→ `a978aa2ee79b680584d550e5a23ed4feea75841b`，无 release）已删，
+  新 tag 打在 `c7246e3`。
+- **#4 PATH 类型修复**：`install.ps1` 改为按 `HKCU\Environment\Path` 原始串/原始类型读写（`DoNotExpandEnvironmentNames`
+  + `Registry.SetValue(..., $kind)`），不再用会恒写 `REG_SZ` 的 `SetEnvironmentVariable`；真机 `REG_EXPAND_SZ` 实验由 spv
+  在 Windows PowerShell 5.1 完成（类型与 `%TEMP%\sgg-probe` 字面量均保住，事后精确还原）；`tests/test-install-release.sh`
+  40 pass、`tests/test-install.sh` 33 pass；commit `a5cb27b`，squash 合并为 `7e3262b`。
+- **安装器版本语义**：`install.sh` / `install.ps1` 不在 release 资产里，固定从 `main` raw URL 取（修好立即生效）；
+  二进制资产跟 tag 走。`git checkout v0.1.0` 的安装器可能比 `main` 旧，属预期，修安装器只改 `main`。
 - **git**：本工具已独立成仓（`tools/svg_grid/.git`，remote `github.com/nihaoWX/svg_grid`）；
   根仓库 `.gitignore` 排除 `tools/` ⇒ **开发与提交一律用本目录的仓库**。
 - **黑盒验证**：四轮（`tests/s22_repro/out/skilltest{,2,3,4}/`）；R3 起 `--height`/`--rel-*` 不再出现。
@@ -140,8 +154,9 @@
   死白带判据、组图路线反转（`svg_grid` 优先 + `convert/` 建 crate）。
 # In Progress
 
-- **预编译发布 + 网络安装器（本分支）**：workflow、`install.sh`、`install.ps1`、源码安装器迁移、文档与离线测试已在
-  工作树完成并通过本地验证；**PR #3 待合并**，合并后才 tag 发版。其余无进行中轮次。
+- **文档单（PATH 契约 + 版本语义）**：`ARCHITECTURE/install.md` 已补 Windows PATH 原始值/类型契约与安装器版本语义；
+  `PROGRESS.md` 已记录 `v0.1.0` 发布、tag 重建与 #4 PATH 修复；README 的 agent 提示词已确认未失效并补一句 PATH 类型保全。
+  **PR #5 待合并**；其余无进行中轮次。
 # Known Issues
 
 （只留**未决**项；机制见括号里的文件。已解决的不再保留——历史看账本与 git。）
@@ -199,7 +214,7 @@
 1. **新会话从这里开始：先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。六缺陷、defs/pattern 语义、
    字母查重（四轮）、告警码、定义元素缩放、字符引用、克隆 id、非 XML 1.0 字符、文案偏移、paint transform、
    滤镜图元与字号、光源与溢出、内容域与 `<ellipse>`、墨迹判据、非有限值入口均已收口；**无进行中轮次**。
-   交付前全量复核：`cargo test`（815）、`svg_grid doctor` 57/0/1、`verify` rc=0、两副本指南 `diff -r`。
+   交付前全量复核：`cargo test`（816）、`svg_grid doctor` 57/0/1、`verify` rc=0、两副本指南 `diff -r`。
 2. **每轮都走同一条链**：动手前 `query <要改的位置> --repo <本工具目录>` 查历史 → 修 → `record` 入账 →
    删驱动文档 → 若本轮有改名/移动/拆分，**提交后 `link`**（否则悬空自检会报出来）。
    **语义分支先证后写**：改判据前先读 `usvg` 源码 + 用参考渲染器（resvg/cairosvg）实测"哪一边对"，
