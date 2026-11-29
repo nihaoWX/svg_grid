@@ -156,7 +156,7 @@
 
 - **文档单（PATH 契约 + 版本语义）**：`ARCHITECTURE/install.md` 已补 Windows PATH 原始值/类型契约与安装器版本语义；
   `PROGRESS.md` 已记录 `v0.1.0` 发布、tag 重建与 #4 PATH 修复；README 的 agent 提示词已确认未失效并补一句 PATH 类型保全。
-  **PR 待开**；其余无进行中轮次。
+  **PR #5 待合并**；其余无进行中轮次。
 # Known Issues
 
 （只留**未决**项；机制见括号里的文件。已解决的不再保留——历史看账本与 git。）
