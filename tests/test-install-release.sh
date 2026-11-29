@@ -179,5 +179,41 @@ run_install "$fake" --bogus
 expect_status 2 "unknown flag"
 expect_contains "$err" "unknown argument --bogus" "unknown flag is explained"
 
+# ── 7. install.ps1 PATH registry guard ──────────────────────────────────────────────
+# SetEnvironmentVariable('Path') always writes REG_SZ, and GetEnvironmentVariable
+# expands %VAR% before it is written back; either silently corrupts other installers'
+# PATH entries. Linux cannot run PowerShell end to end, so guard the source too.
+ps1="$repo/install.ps1"
+if [ -f "$ps1" ]; then
+  ok "install.ps1 exists"
+else
+  no "install.ps1 exists"
+fi
+if [ -f "$ps1" ] && grep -Fq "SetEnvironmentVariable('Path'" "$ps1"; then
+  no "install.ps1 must not call SetEnvironmentVariable('Path')"
+else
+  ok "install.ps1 does not call SetEnvironmentVariable('Path')"
+fi
+if [ -f "$ps1" ] && grep -Fq "GetEnvironmentVariable('Path'" "$ps1"; then
+  no "install.ps1 must not read PATH via GetEnvironmentVariable"
+else
+  ok "install.ps1 does not read PATH via GetEnvironmentVariable"
+fi
+if [ -f "$ps1" ] && grep -Fq '[Microsoft.Win32.Registry]::GetValue(' "$ps1"; then
+  no "install.ps1 must not read PATH via Registry.GetValue (it expands REG_EXPAND_SZ)"
+else
+  ok "install.ps1 does not read PATH via Registry.GetValue"
+fi
+if [ -f "$ps1" ] && grep -Fq 'DoNotExpandEnvironmentNames' "$ps1"; then
+  ok "install.ps1 reads PATH raw with DoNotExpandEnvironmentNames"
+else
+  no "install.ps1 reads PATH raw with DoNotExpandEnvironmentNames"
+fi
+if [ -f "$ps1" ] && grep -Fq '[Microsoft.Win32.Registry]::SetValue' "$ps1" && grep -Fq 'RegistryValueKind' "$ps1"; then
+  ok "install.ps1 writes PATH through Registry.SetValue with a preserved kind"
+else
+  no "install.ps1 writes PATH through Registry.SetValue with a preserved kind"
+fi
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
