@@ -10,7 +10,7 @@
 
 ## convert
 - convert不应该手动完成，如果`svg_grid plot-grid`遇到需要convert，直接自动convert了
-- convert把原svg损坏了，就是这个`pandamap_all`的svg，原svg外面那一圈配体是文字，convert后把这些文字变成了polygon，导致这些字在视觉上有异常
+- convert把原svg损坏了，就是这个`pandamap_all`的svg，原svg外面那一圈配体是文字，convert后把这些文字变成了polygon(原件里这些文字不是普通text而是文字转曲)，导致这些字在视觉上有异常
 
 # `svg_grid plot-grid`本身缺陷
 

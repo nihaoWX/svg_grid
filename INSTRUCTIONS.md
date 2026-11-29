@@ -3,6 +3,7 @@
 是一个通用svg组图库，可以处理来自多种语言绘图库导出的svg，使用的逻辑和cli参数是模仿R语言的`cowplot`包，因为我认为这个组图方式很舒适，同时我也强烈建议组图的一些逻辑可以直接抄它。
 `svg_grid`和`general-figure-guide`的关系：`svg_grid`只是一个库不是一个skill，`docs/general-figure-guide`是一个skill，而这个skill依赖`svg_grid`。
 所以总结来说，本质上`svg_grid`这个仓库是在开发一个提供给agent使用的组图工具，`svg_grid`这个组图库是`general-figure-guide`运行的基础，`general-figure-guide`是外部的使用快捷入口。
+本仓的skill和库也是做给大众使用的，因此skill里面不要引用本地的路径，如果需要参考资料需要将参考资料放进安装结果里面。
 
 # 重要的组图例子
 
@@ -55,11 +56,20 @@
 - ncol*nrow数量给得不合法
 - 重复给labels：比如组合图已经带labels，后面又想给labels
 - 缺字体
+- 检测器检测到输入的svg含文字转曲
 
 ## NULL
 
 - 显式给NULL必须写`--input NULL`。
 - 默认行为会自动给NULL：例如前面的5图不给ncol/nrow，也不给`--input NULL`，那就默认第六格给NULL。
+
+## 文字转曲
+在`tests/user_tests/2026-11-29`的测试里发现：有些绘图库会绘制出看起来是文字的东西，但实际上是用图形画出文字的效果，本质属于图形，称为文字转曲。
+这个东西目前市面上没有成熟检测器，我们自己做了一个丐版，但是可靠性存疑
+我推荐这个文字转曲增加进skill里，作为一种提醒，提醒agent如果看到svg内某些文字异常被拉伸（svg_grid默认不拉文字），大概率是文字转曲。
+agent遇到这种情况最好是这样，以下策略建议写进--verbose的返回文本里：
+1. 如果图不需要拉伸，那就不用管，因为图不拉伸文字转曲看起来还是正常的，只有在图拉伸的时候文字转曲会视觉上很明显被拉伸。
+2. 如果图需要拉伸，最好直接重新出图尝试出无文字转曲的，实在不行手动编辑svg。
 
 # 期望的agent组图流程
 
@@ -79,6 +89,16 @@
 - 4. agent调用工具实现组图最小步骤（例如我上面说的最小步骤组图顺序）
 - 5. 组图完成
 
+# general-figure-guide
+
+## 出图风格1（默认）
+截止到commit id`3eae74e`之前，出图的风格是那种配色过低饱和的，我不太喜欢，但是图本身的形状之类的我还算比较满意。配色这里原本的低饱和风格我在多次的真实场景测试中发现出的图颜色很淡，显得整个图很空
+因此我创建了`https://github.com/nihaoWX/svg_grid/issues/1`，这里面的fig7-9我已经放在了`svg_grid/docs/plot-style-examples/style1`。可以参考
+这个出图+组图风格是：
+组图：一张大图8-10张子图，这个数量显得整个大图很丰富。
+出图：配色低明度深邃感与中等饱和度，图本身的layout的话到没啥问题。
+
 # 本仓的目录规划
 
 - `tests/user_tests`存放我对`svg_grid`的真实体验，会有当时测试的commit id
+- `tools/svg_grid/docs/general-figure-guide/`是唯一真源，另一个仓`tools/manuscripts_skills/general-figure-guide`不用管也不用更新。
