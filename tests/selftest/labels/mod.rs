@@ -7,6 +7,7 @@ use svg_grid::{
 };
 
 use crate::common::*;
+use crate::font_registry::require_font;
 
 #[test]
 fn plot_grid_adds_auto_labels() {
@@ -124,6 +125,9 @@ fn auto_label_size_and_position_default_outside_the_panel() {
 
 #[test]
 fn cli_labels_flag_semantics() {
+    if require_font("labels::cli_labels_flag_semantics", "Arial").is_none() {
+        return;
+    }
     let input = temp_path("cli_labels_input.svg");
     fs::write(
         &input,
@@ -188,6 +192,14 @@ fn cli_labels_flag_semantics() {
 
 #[test]
 fn cli_reserves_label_band_and_warns_on_tight_margin() {
+    if require_font(
+        "labels::cli_reserves_label_band_and_warns_on_tight_margin",
+        "Arial",
+    )
+    .is_none()
+    {
+        return;
+    }
     let input_path = temp_path("label_band_input.svg");
     fs::write(
         &input_path,
@@ -289,6 +301,14 @@ fn label_texts(svg: &str) -> Vec<Option<String>> {
 
 #[test]
 fn auto_labels_skip_null_and_explicit_labels_can_fill_the_empty_cell() {
+    if require_font(
+        "labels::auto_labels_skip_null_and_explicit_labels_can_fill_the_empty_cell",
+        "Arial",
+    )
+    .is_none()
+    {
+        return;
+    }
     let panels = write_panels(&["auto_null_a", "auto_null_b", "auto_null_c", "auto_null_d"]);
     let out = temp_path("labels_null_out.svg");
 
@@ -381,6 +401,14 @@ fn auto_labels_skip_null_and_explicit_labels_can_fill_the_empty_cell() {
 
 #[test]
 fn margin_zero_moves_every_letter_inside_the_canvas() {
+    if require_font(
+        "labels::margin_zero_moves_every_letter_inside_the_canvas",
+        "Arial",
+    )
+    .is_none()
+    {
+        return;
+    }
     let panels = write_panels(&[
         "margin_zero_a",
         "margin_zero_b",

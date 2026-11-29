@@ -21,6 +21,7 @@ mod compose;
 mod convert_cli;
 mod defs;
 mod doctor;
+mod font_registry;
 mod fonts;
 mod labels;
 mod layout;

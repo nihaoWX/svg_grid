@@ -5,6 +5,7 @@
 use std::fs;
 
 use crate::common::*;
+use crate::font_registry::require_font;
 
 /// The assertions in this file describe the **diagnostic** surface, so every run
 /// below opts into it explicitly. Without `--verbose` a successful run is silent
@@ -244,6 +245,14 @@ fn warns_when_a_cell_is_stretched_and_is_silent_for_the_natural_layout() {
 
 #[test]
 fn warns_when_relettering_an_already_lettered_composite() {
+    if require_font(
+        "warnings::warns_when_relettering_an_already_lettered_composite",
+        "Arial",
+    )
+    .is_none()
+    {
+        return;
+    }
     let panels = write_panels(&["reletter"]);
 
     // Step 1: a lettered row block (it carries data-svg-grid-label).
@@ -364,6 +373,14 @@ fn warns_when_relettering_an_already_lettered_composite() {
 
 #[test]
 fn warns_on_duplicate_and_mismatched_labels() {
+    if require_font(
+        "warnings::warns_on_duplicate_and_mismatched_labels",
+        "Arial",
+    )
+    .is_none()
+    {
+        return;
+    }
     let panels = write_panels(&["labels_a", "labels_b", "labels_c"]);
     let base = ["--width", "300", "--ncol", "3", "--plot-margin", "0"];
 

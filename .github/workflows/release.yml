@@ -34,7 +34,15 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --release
+      - name: cargo test --release (font fixture tests SKIP loudly when Arial is absent)
+        run: |
+          set -o pipefail
+          cargo test --release -- --nocapture --test-threads=1 2>&1 | tee /tmp/cargo-test.log
+      - name: show font-dependent test skips
+        if: always()
+        run: |
+          echo "Release binaries do not embed fonts; missing Arial only skips font-fixture tests."
+          grep '^SKIP ' /tmp/cargo-test.log || true
 
   linux-x86_64:
     name: linux-x86_64 (musl)

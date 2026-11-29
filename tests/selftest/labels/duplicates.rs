@@ -4,12 +4,21 @@
 use std::fs;
 
 use crate::common::*;
+use crate::font_registry::require_font;
 
 /// R44: two composites lettered separately (A,B and A) must not compose into a
 /// figure where two panels answer to "A" — that used to be rc=0 with an empty
 /// stderr (report `docs/PITFALLS/blocker-svg_grid-duplicate-letters-across-composites.md`).
 #[test]
 fn cli_rejects_duplicate_letters_across_composites() {
+    if require_font(
+        "labels::duplicates::cli_rejects_duplicate_letters_across_composites",
+        "Arial",
+    )
+    .is_none()
+    {
+        return;
+    }
     let p1 = path_panel("r44_p1.svg", 100, 80, "");
     let p2 = path_panel("r44_p2.svg", 100, 80, "");
     let p3 = path_panel("r44_p3.svg", 100, 80, "");
@@ -191,6 +200,14 @@ fn cli_rejects_duplicate_letters_across_composites() {
 /// compose to A,B, `B_B.svg` alone letters to A again.
 #[test]
 fn cli_rejects_duplicate_letters_in_the_tagged_corpus() {
+    if require_font(
+        "labels::duplicates::cli_rejects_duplicate_letters_in_the_tagged_corpus",
+        "Arial",
+    )
+    .is_none()
+    {
+        return;
+    }
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let tagged = root.join("tests/fig2_mixed/out/tagged");
     let a = tagged.join("A_heatmap.svg");

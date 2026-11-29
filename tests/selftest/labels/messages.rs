@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::common::*;
+use crate::font_registry::require_font;
 
 fn panel(name: &str, body: &str) -> PathBuf {
     path_panel(name, 100, 80, body)
@@ -53,6 +54,14 @@ fn six_colliding_sites_keep_an_explicit_remainder() {
 
 #[test]
 fn the_message_reports_the_cell_inside_a_nested_composite() {
+    if require_font(
+        "labels::messages::the_message_reports_the_cell_inside_a_nested_composite",
+        "Arial",
+    )
+    .is_none()
+    {
+        return;
+    }
     let p1 = path_panel("r48_cell_p1.svg", 100, 80, "");
     let p2 = path_panel("r48_cell_p2.svg", 100, 80, "");
     let (inner, inner_out) = run_cli(
@@ -111,6 +120,14 @@ fn the_fix_text_is_something_the_user_can_do() {
 
 #[test]
 fn explicit_labels_collapse_internal_whitespace_like_inherited_ones() {
+    if require_font(
+        "labels::messages::explicit_labels_collapse_internal_whitespace_like_inherited_ones",
+        "Arial",
+    )
+    .is_none()
+    {
+        return;
+    }
     let spaced = r#"<text data-svg-grid-label="0" x="4" y="14" font-size="12" font-family="Arial">A  B</text>"#;
     let a = panel("r48_space_a.svg", spaced);
     let b = path_panel("r48_space_b.svg", 100, 80, "");
@@ -128,6 +145,14 @@ fn explicit_labels_collapse_internal_whitespace_like_inherited_ones() {
 
 #[test]
 fn an_explicit_letter_on_a_spacer_cell_still_collides() {
+    if require_font(
+        "labels::messages::an_explicit_letter_on_a_spacer_cell_still_collides",
+        "Arial",
+    )
+    .is_none()
+    {
+        return;
+    }
     // The spacer draws no letter of its own, but `--labels ,A` draws one at the
     // blank cell (R48 verified with d1render: 25 ink pixels), so it is a real
     // duplicate of the inherited A.
