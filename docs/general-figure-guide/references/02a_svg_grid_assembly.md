@@ -40,6 +40,25 @@ matplotlib / RDKit 矢量后端）重出；② `svg_grid`（含 `convert` 子命
          --output Figure.svg --output-png Figure.png --png-dpi 600 --ncol 1 --width 4961
 ```
 
+## 文字转曲（glyph outline）——先认出来，再决定要不要管
+
+有些出图工具会把字转成轮廓（`.svg` 里只剩 `<path>`，没有 `<text>`）。**真 `<text>` 的字号不随格子缩放**
+（`data-scale="position"`），**转曲后的字形是普通几何，会被两轴独立拉伸**。所以只有"需要拉伸的图"上，
+转曲字才会明显变形；这不是 `svg_grid` 把字拉坏了，也不该靠改 `data-scale` 或手改字号去"修"。
+
+- **默认会提示**：`plot-grid` 检测到 high 置信度的转曲组时，非 `--verbose` 也会在 stderr 打一行 W10；
+  `--verbose` 给逐候选清单与判据；`--traced-text=off` 只静默这条提示，**不改渲染、退出码或产物字节**。
+- **诊断**：`svg_grid convert --input panel.svg --check --report-traced` 打逐候选报告（干跑，不写产物）。
+- **处置只有两条**（按图的用途选）：
+  1. **图不需要拉伸** → 不用管。转曲字在不拉伸时看起来正常，强行处理反而可能引入新问题。
+  2. **图需要拉伸** → 最好**重新出图、避免转曲**：
+     - matplotlib：`rcParams["svg.fonttype"] = "none"`（默认就是，别改成 `"path"`）；
+     - R：用 `svglite`，不要用会把文字转轮廓的 PDF/后处理链；
+     - 其他工具：导出 SVG 时关闭 "convert text to outlines/paths"。
+     实在不能重出，才手动编辑 SVG（例如把轮廓换回 `<text>`）；这是最后手段，不是常规流程。
+- **检测器偏保守**：宁可漏报也不把普通几何误报成文字。极宽的环形标签（bbox 高/宽 <0.28）和白色填充的
+  散点标记会被有意排除；它们是否算转曲字，需要人看原图判断。
+
 **组图期不需要给 `--height`，也不需要给 `--rel-*`**：
 
 - 省略 `--height` → 画布高由"各行自然高 + margin + gap"推出，**该值就是输出画布的宽高**（`viewBox` 与 PNG 像素，输入什么就输出什么）；
@@ -145,8 +164,9 @@ svg_grid plot-grid --input tagged/E.svg --output tagged/E.cell.svg --width 2456.
 
 ## 跑完必须读 stderr（加 `--verbose`）
 
-`plot-grid` 把"看着成功其实悄悄错"的情形打成 stderr 告警；**告警默认静音**（成功路径 stderr 0 字节），
-不加 `--verbose` 看不到。**W1–W7/W9 非致命**（退出码与产物字节不变）；**W3/W8 是硬错误**（rc=2 / rc=3、不写产物）。
+`plot-grid` 把"看着成功其实悄悄错"的情形打成 stderr 告警；默认成功路径只打 **W7（值被原文保留）与
+W10（输入含文字转曲）** 两类必要信息，其余告警加 `--verbose` 才看得到。**W1–W7/W9/W10 非致命**（退出码与
+产物字节不变）；**W3/W8 是硬错误**（rc=2 / rc=3、不写产物）。
 每条告警自带修法，本指南**不逐条罗列**（清单见 `ARCHITECTURE/warnings.md`）。
 所以：**跑完加 `--verbose` 再看 stderr**，别只看产物在不在。
 

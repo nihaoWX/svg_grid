@@ -12,11 +12,11 @@ the panel and `data-scale` groups marking how geometry follows the cell (panel g
 scales, text size / marker size / stroke width do not).
 
 usage:
-  svg_grid plot-grid --input A.svg [--input B.svg ...] --output OUT.svg [options]
+  svg_grid plot-grid --input A.svg [--input B.svg ...] --output OUT.svg [options] [--traced-text off]
   svg_grid plot-grid --input A.svg [--input B.svg ...] --output-png OUT.png [options]
   svg_grid plot-grid --input A.svg [--input B.svg ...] --plan [options]
   svg_grid plot-grid --list-fonts [--font-dir <dir>]
-  svg_grid convert --input PANEL.svg [--output OUT.svg] [--check] [--report] [--force] [--verbose]
+  svg_grid convert --input PANEL.svg [--output OUT.svg] [--check] [--report] [--report-traced] [--force] [--verbose]
   svg_grid doctor [--fixtures <dir>] [--only <glob>] [--jobs <n>] [--json] [--keep <dir>]
   svg_grid --help | -h
   svg_grid --version
@@ -85,10 +85,13 @@ fonts (panel letters and every PNG/AVIF):
   or --labels) — that is a configuration error, not a rendering quirk.
 
 diagnostics:
-  --verbose               print non-fatal W1–W9 layout warnings and their cause notes
-                          to stderr (also accepted by `convert`). Without it a
-                          successful run writes nothing to stderr; errors are still
+  --verbose               print non-fatal W1–W10 layout warnings, candidate detail
+                          and their cause notes to stderr (also accepted by `convert`).
+                          Without it a successful run prints only W7 and W10 — the
+                          two \"necessary information\" classes; errors are still
                           reported as before.
+  --traced-text on|off    print the W10 glyph-outline information line (default on).
+                          `=off` mutes only that line; it never changes rendering.
 
 convert (graphics dialect -> tag protocol; built into this binary):
   --input <path>          the SVG a plotting tool produced (svglite/ggplot2/
@@ -98,6 +101,9 @@ convert (graphics dialect -> tag protocol; built into this binary):
   --check                 only run the compatibility check and print a report;
                           write nothing.
   --report                print the per-node / conversion report to stdout.
+  --report-traced         print a read-only report of groups that look like
+                          outlined text (dry run: add --check; never alters the
+                          output SVG and never changes the exit code).
   --force                 re-run conversion even if the input already looks
                           converted (also completes a half-finished product: a
                           panel box without the matching data-scale grouping).

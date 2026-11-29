@@ -8,6 +8,8 @@ pub struct Options {
     pub check: bool,
     /// Print the (post-conversion) report to stdout.
     pub report: bool,
+    /// Print the read-only text-outline (traced-text) report to stdout.
+    pub report_traced: bool,
     /// Re-run conversion even if the input already looks converted.
     pub force: bool,
     /// Print the converter's non-fatal warnings to stderr. Off by default: a

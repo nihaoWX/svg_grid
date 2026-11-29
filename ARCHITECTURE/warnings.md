@@ -1,6 +1,6 @@
 # 告警（fail-loud 的契约与清单）
 
-> **两类**：W1–W7/W9 是**非致命告警**（只出声、退出码与产物不变）；**W3 与 W8 是硬错误**
+> **两类**：W1–W7/W9/W10 是**非致命告警**（只出声、退出码与产物不变）；**W3 与 W8 是硬错误**
 > （2026-11-22 D5/R33 起：W3 ⇒ rc=2、W8 ⇒ rc=3，都**不写产物**、不依赖 `--verbose`）。
 
 > 主库 `src/warnings/`（R8 拆成目录：`mod / scale / labels / content / passthrough / tests`）。
@@ -12,11 +12,12 @@
    （`src/warnings/mod.rs` 的模块文档把这条写成显式契约）。
 2. **一次调用聚合一条**：同类 offender 合并成一条消息，按 `(输入, 元素, 属性, 细节)` **去重**，
    超过 `MAX_LISTED = 6` 折叠成 `+N more`（五十个同样畸形的 path 也只出一行）。
-3. **默认静音，但 W7 例外**（2026-11-22 R31 起；2026-11-24 R63 起 W7 默认出声）：非致命告警只写 stderr，
-   **退出码不变、产物字节不变**（有测试锁定）；不加 `--verbose` 时默认一行都不打印，`--verbose` 才展开
-   （`src/warnings/mod.rs` 的 `emit(verbose)`）。**唯一的例外是 W7**（`… could not be rewritten, kept
-   verbatim`）：这类告警意味着**产物里的数字与几何不一致**（该缩放的数字被原样留下），属"必要信息"，
-   所以非 `--verbose` 也打；判定走 `classify` 的真实码（`src/warnings/codes.rs`），不另立前缀表。
+3. **默认静音，但 W7/W10 例外**（2026-11-22 R31 起；2026-11-24 R63 起 W7 默认出声；2026-11-29 起
+   W10 默认出声）：非致命告警只写 stderr，**退出码不变、产物字节不变**（有测试锁定）；不加 `--verbose`
+   时默认一行都不打印，`--verbose` 才展开（`src/warnings/mod.rs` 的 `emit(verbose)`）。**两个例外**：
+   W7（`… could not be rewritten, kept verbatim`）意味着**产物里的数字与几何不一致**（该缩放的数字被
+   原样留下）；W10（输入含**文字转曲**/glyph outline）是 `INSTRUCTIONS.md` §必要信息明确列出的判断。
+   两者都非 `--verbose` 也打；判定走 `classify` 的真实码（`src/warnings/codes.rs`），不另立前缀表。
    其余 W1/W2/W4a/W4b/W5/W6/W9 仍只在 `--verbose` 下打印。只要有行被打出，末尾另打一行固定的收尾句：
    `non-fatal warning(s) — the exit code and the output file are unchanged`。**这一行不带条数**
    （R25 起；条数就是上面的行数，`1 non-fatal warning(s)` 这种写法不再出现，见 §1.5 规则 3）。
@@ -83,8 +84,9 @@
 
 | W8 | `--labels` 要用的族**整条回退链都不可用**（generic 族算可用） | **硬错误 rc=3、不写产物**（2026-11-22 R33 起；此前是非致命告警 + 静默回退）。链里任一名字在库内即放行、`font-family` 原样保留；`--plan` 不读字体、不受影响 |
 | W9 | paint server 引用悬空（`fill="url(#x)"` 的渐变/pattern 不在产物里） | 2026-10-06 R16 起报；修法是让转换器保留该 defs 子项 |
+| W10 | 输入含**文字转曲**：一个组里只有 `<path>`，但形状指纹/重复/文本式 id 表明它是被转成轮廓的字形（`src/convert/traced.rs`） | **必要信息，默认出声**。只报 high；medium 仅在 verbose 详情里。默认一行说明"只有轮廓字被拉伸，真 `<text>` 不会"；`--verbose` 给逐候选详情与两条处置策略（不拉伸可忽略；要拉伸就重出图/手改 SVG）。`--traced-text=off` 静默。**不改变渲染** |
 
-**上游还有一条转换器告警**（`src/convert/`，与 W1–W9 无关；`svg_grid convert` 与自动转换都可能出）：CSS `<style>` 块不被解析。
+**上游还有一条转换器告警**（`src/convert/`，与 W1–W10 无关；`svg_grid convert` 与自动转换都可能出）：CSS `<style>` 块不被解析。
 它应当在报文里自带"要不要管、怎么判断"（块内只有 `stroke-linejoin`/`linecap` 这类装饰 ⇒ 无害；
 出现长度/`font-size` 才是真的没重算）——**与 W1–W7 同一条契约**。
 

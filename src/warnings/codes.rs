@@ -1,6 +1,6 @@
 //! The warning-code table and the stderr classifier `doctor` uses.
 //!
-//! `ARCHITECTURE/warnings.md` §3 fixes the *ids* (`W1`…`W9`, `V1`) as the stable
+//! `ARCHITECTURE/warnings.md` §3 fixes the *ids* (`W1`…`W10`, `V1`) as the stable
 //! interface; the phrases below are how a printed line is recognised as that id.
 //! They therefore live next to the messages themselves, not in `doctor`: a
 //! reworded message must break a test in this module
@@ -38,6 +38,13 @@ pub const WARNING_CODES: &[(&str, &[&str])] = &[
     ("W6", &["draws ink outside its own canvas box"]),
     ("W7", &["could not be rewritten, kept verbatim"]),
     ("W9", &["point at an id that nothing in the output defines"]),
+    (
+        "W10",
+        &[
+            "input contains outlined text",
+            "inputs contain outlined text",
+        ],
+    ),
     ("V1", &["<style> CSS block"]),
 ];
 

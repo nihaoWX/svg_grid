@@ -98,15 +98,15 @@ tools/svg_grid/
 │   ├── transform/              # 按 data-scale 逐图元重写坐标（mod/primitives/lengths/paths/units/patterns）
 │   ├── path/                   # <path d> 的解析 / 按轴重写 / 展平（mod/parse/rewrite/flatten/tests）
 │   ├── ink/                    # 内容墨迹盒（W6 用；mod/walk/bbox/shapes/text/uses/tests）
-│   ├── warnings/               # 九条非致命告警 W1–W9 的收集与文案
+│   ├── warnings/               # 十条非致命告警 W1–W10 的收集与文案
 │   ├── dom.rs                  # 最小 XML DOM；ns.rs 给 id/IRI 加前缀
 │   ├── labels.rs               # 面板字母的构造
 │   ├── input.rs / output.rs    # SVG 读写；error.rs / normalize.rs
 │   ├── raster.rs               # PNG/AVIF 渲染；PNG 写 pHYs（dpi 元数据）
 │   └── convert/                # 外源方言 → 协议格式（R42 起并入本库，不再单独成 crate）
-│       ├── mod.rs              # 薄门面：mod + pub use（原 convert/src/lib.rs）
+│       ├── mod.rs              # 门面：mod + pub use
 │       ├── dom.rs error.rs options.rs geom.rs transform.rs   # DOM、类型、画布盒、transform 分类
-│       ├── scan.rs warnings.rs tag.rs self_check.rs pipeline.rs cli.rs
+│       ├── scan.rs warnings.rs tag.rs traced.rs self_check.rs pipeline.rs cli.rs
 │       ├── affine.rs path.rs base64.rs units.rs              # 仿射烘焙 / path 解析 / 位图编解码
 │       └── translate/{mod,bake,uses,image,style}.rs + translate/shapes/  # 翻译流水线
 ├── tests/selftest/             # **唯一**自检测试目标（R19 起；按主题分模块）

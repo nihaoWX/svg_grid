@@ -35,9 +35,10 @@ svg_grid --version                          # 版本，stdout，退出 0
 
 ## `--verbose`：默认静音，按需展开（2026-11-22 用户定）
 
-- **默认只输出必要信息**：报错（含 `--ncol`/`--nrow` 数量不合法这类**用法错**）。W1–W9 与聚合 `note:`
-  一律不打印到 stderr。
-- **`--verbose` 才打印**完整告警与行为提示（仍走 stderr、仍非致命、仍不改退出码与产物字节）。
+- **默认只输出必要信息**：报错（含 `--ncol`/`--nrow` 数量不合法这类**用法错**），以及 W7（原样保留的
+  数字/几何）和 W10（输入含文字转曲）这两类 `INSTRUCTIONS.md` 明确列出的必要信息。其余 W1–W6/W9 与聚合
+  `note:` 一律不打印到 stderr。
+- **`--verbose` 才打印**完整告警与行为提示（W1–W10，仍走 stderr、仍非致命、仍不改退出码与产物字节）。
 - 理由：agent 每次组图都读 stderr 成本高，正常路径上绝大多数告警并不需要；排查时必须能一键拿全。
 - **`--plan` 的 `note:` 行不受影响**：它是 stdout 上的计划契约（告诉调用方要不要先归一化），不是告警。
 - **已定（2026-11-22，R31）**：默认仍静音。两类"成品真的会不对"的告警分流处理——W3（给**已带字母**的输入
@@ -45,6 +46,11 @@ svg_grid --version                          # 版本，stdout，退出 0
   故意拉伸，见 `ARCHITECTURE/layout.md` §3）。
 - `--verbose` 是**子命令选项**，须跟在子命令后（`svg_grid plot-grid --verbose …`，与 `--plan` 同）；
   布尔 flag 不带值（`--verbose=true` 是未知 flag）。
+
+- **`--traced-text on|off`（默认 `on`）** 只控制 W10：`off` 让转曲提示静默，渲染、退出码和产物字节都不变。
+  `--traced-text=off` 与 `--traced-text off` 两种拼法都接受。W10 的判据在 `src/convert/traced.rs`：
+  只把 high 置信度当默认必要信息；medium 只进 `--verbose` 的逐候选详情。`--report-traced` 是 `convert`
+  子命令上的诊断报告，保留不变。
 
 ## `--plan`：只报布局，零写入（R26）
 

@@ -8,10 +8,11 @@
 //! `--verbose`, a warning is printed to stderr so an agent driving the tool can
 //! notice and fix the invocation. Without that flag the *hints* are suppressed:
 //! stderr is reserved for errors (a usage error, re-lettering an already-lettered
-//! composite, a mismatched label list, a missing font) and for **W7**, whose
+//! composite, a mismatched label list, a missing font), for **W7**, whose
 //! "kept verbatim" means the output's numbers no longer match its geometry — a
-//! silently wrong figure, so that one family prints even on a non-verbose run.
-//! A successful run with no W7 offender stays byte-for-byte silent.
+//! silently wrong figure — and for **W10**, the glyph-outline "necessary
+//! information" the instruction names. Those two families print even on a
+//! non-verbose run; a successful run with neither stays byte-for-byte silent.
 //!
 //! Every message answers three questions: *what happened*, *why it matters*, and
 //! *what to do about it* — but the *why* is never repeated from line to line. A
@@ -20,7 +21,7 @@
 //! warning then carries only *what happened*, *which input*, and the `Fix:`.
 //! A run with no warnings prints neither a warning nor a note (zero bytes of
 //! stderr — that is a regression item), and a non-verbose run prints only the
-//! W7 lines (see [`Warnings::emit`]).
+//! W7 and W10 lines (see [`Warnings::emit`]).
 //!
 //! The presentation rules live in `ARCHITECTURE/warnings.md` §1:
 //!
@@ -119,6 +120,10 @@ pub(crate) const MAX_BODY: usize = MAX_LINE - WARNING_PREFIX.len();
 /// What is left for a note body once the note prefix is printed.
 pub(crate) const MAX_NOTE: usize = MAX_LINE - NOTE_PREFIX.len();
 
+/// What is left for a `--verbose`-only detail row once the note prefix is
+/// printed. Detail rows are still one screen line, never a dumped `d` string.
+const MAX_DETAIL_BODY: usize = MAX_LINE - NOTE_PREFIX.len();
+
 /// What is left for a **hard error** body once `svg_grid: <tier>: ` is printed.
 ///
 /// A hard error does not go through [`WARNING_PREFIX`]; the longest tier prefix
@@ -164,6 +169,14 @@ pub const NOTE_DANGLING: &str = "a dropped paint server (<linearGradient>, <radi
 pub const NOTE_AUTO_CONVERTED: &str = "an input without a `<rect data-panel-box=\"main\">` is \
      converted in memory before composition; the source SVG is only ever read, never rewritten.";
 
+/// Cause behind W10, printed only with `--verbose`: what actually stretches, and
+/// the two handling strategies from `INSTRUCTIONS.md` §文字转曲. Deliberately
+/// explicit that real text does not stretch — this warning is about the input's
+/// own outlined glyphs, not a bug in svg_grid.
+pub const NOTE_TRACED: &str = "real <text> never stretches; only outlined glyphs stretch — not \
+     an svg_grid bug. No stretch needed: ignore. Stretch needed: re-export without outlining, or \
+     edit the SVG by hand.";
+
 /// Warnings and cause notes collected during a single `plot_grid` call. Emitting
 /// them together keeps a run with many offenders to a handful of lines instead of
 /// one line per offender.
@@ -171,11 +184,21 @@ pub const NOTE_AUTO_CONVERTED: &str = "an input without a `<rect data-panel-box=
 pub struct Warnings {
     messages: Vec<String>,
     notes: Vec<String>,
+    /// `--verbose`-only rows (e.g. one line per traced-text candidate). They are
+    /// deliberately not warning lines: `doctor` counts warnings by prefix, and a
+    /// long candidate list must not turn into `warnings=N`.
+    details: Vec<String>,
 }
 
 impl Warnings {
     pub fn add(&mut self, message: String) {
         self.messages.push(message);
+    }
+
+    /// Register one `--verbose`-only detail row. Printed after the warning
+    /// messages, before the cause notes; never printed on a non-verbose run.
+    pub fn detail(&mut self, detail: String) {
+        self.details.push(detail);
     }
 
     /// Register a cause note (one of the `NOTE_*` constants). It is printed at
@@ -192,16 +215,88 @@ impl Warnings {
         }
     }
 
+    /// Register one W10 "necessary information" line for every input whose
+    /// detector found at least one **high-confidence** glyph-outline group.
+    /// Medium candidates never turn a clean run noisy: they appear as detail rows
+    /// only when a high-confidence group already made the run speak.
+    ///
+    /// The summary is one aggregate line (one input, one line); `--verbose`
+    /// additionally gets one clipped row per candidate and the two handling
+    /// strategies in [`NOTE_TRACED`].
+    pub(crate) fn collect_traced(
+        &mut self,
+        inputs: &[crate::SvgInput],
+        prepared: &[Option<crate::plan::PreparedInput>],
+    ) {
+        let mut total_high = 0;
+        let mut traced_inputs = 0;
+        let mut first: Option<(String, String)> = None;
+
+        for (source, item) in inputs.iter().zip(prepared) {
+            let crate::SvgInput::Path(path) = source else {
+                continue;
+            };
+            let Some(item) = item else { continue };
+            let Some(report) = &item.traced else { continue };
+            let high = report.high_count();
+            if high == 0 {
+                continue;
+            }
+            traced_inputs += 1;
+            total_high += high;
+            let label = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("input")
+                .to_string();
+            if first.is_none() {
+                if let Some(candidate) = report.high_candidates().next() {
+                    first = Some((label.clone(), candidate.id.clone()));
+                }
+            }
+            for candidate in &report.candidates {
+                let row = format!("traced {label} {}", candidate.detail());
+                self.detail(clip(&row, MAX_DETAIL_BODY));
+            }
+        }
+
+        if total_high == 0 {
+            return;
+        }
+
+        let noun = if traced_inputs == 1 {
+            "input contains"
+        } else {
+            "inputs contain"
+        };
+        let groups = counted(total_high, "group", "groups");
+        let pointed = first
+            .as_ref()
+            .map(|(file, id)| format!(", e.g. {file} {id}"))
+            .unwrap_or_default();
+        let long = format!(
+            "{traced_inputs} {noun} outlined text ({groups}{pointed}); only outlined glyphs \
+             stretch, not real <text>. Fix: re-export without outlining, or do not stretch."
+        );
+        let short = format!(
+            "{traced_inputs} {noun} outlined text ({groups}); only outlined glyphs stretch, not \
+             real <text>. Fix: re-export without outlining, or do not stretch."
+        );
+        self.add(fit(&[long, short]));
+        self.note(NOTE_TRACED);
+    }
+
     /// Print every warning to stderr when `verbose` is set: the uniform
     /// `svg_grid: warning:` prefix, each on its own line, then the cause notes
     /// (one line each), then the uniform footer. Without `verbose` nothing is
     /// printed — successful runs keep stderr for errors only. The exit code is
     /// never affected and no output byte changes either way.
     ///
-    /// W7 is the one exception to the flag: "could not be rewritten, kept
+    /// W7 and W10 are the exceptions to the flag: "could not be rewritten, kept
     /// verbatim" means the output carries a number that did not follow the
-    /// geometry, so those lines print even without `--verbose`; every other code
-    /// stays behind the flag. The classification uses the same [`classify`] the
+    /// geometry, and "outlined text" is the glyph-outline necessary information
+    /// from `INSTRUCTIONS.md`; both print even without `--verbose`, and every
+    /// other code stays behind the flag. The classification uses the same [`classify`] the
     /// tests and `--check` use, so a line is selected by its real code, not by a
     /// second prefix table.
     ///
@@ -213,12 +308,15 @@ impl Warnings {
         for message in &self.messages {
             let line = format!("{WARNING_PREFIX}{message}");
             let (codes, _) = classify(&line);
-            if verbose || codes.contains(&"W7") {
+            if verbose || codes.contains(&"W7") || codes.contains(&"W10") {
                 eprintln!("{line}");
                 printed = true;
             }
         }
         if verbose {
+            for detail in &self.details {
+                eprintln!("{NOTE_PREFIX}{detail}");
+            }
             for note in &self.notes {
                 eprintln!("{NOTE_PREFIX}{note}");
             }
@@ -240,6 +338,18 @@ pub(crate) fn counted(count: usize, singular: &str, plural: &str) -> String {
     } else {
         format!("{count} {plural}")
     }
+}
+
+/// Clip a detail row to `max` **characters** (not bytes), keeping a visible
+/// ellipsis. Candidate rows are diagnostic, so a truncated reason list is still
+/// useful; exceeding `MAX_LINE` is not.
+fn clip(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let mut out: String = text.chars().take(max.saturating_sub(1)).collect();
+    out.push('…');
+    out
 }
 
 /// The offender list, with the tail folded into `+N more` once `shown` entries

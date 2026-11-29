@@ -522,6 +522,7 @@ fn help_text_covers_every_convert_flag() {
         "svg_grid convert --input",
         "--check",
         "--report",
+        "--report-traced",
         "--force",
         "svg_grid convert:",
     ] {

@@ -159,6 +159,7 @@ mod tests {
                         height: 80.0,
                     },
                     auto_converted: None,
+                    traced: None,
                 })
             })
             .collect()

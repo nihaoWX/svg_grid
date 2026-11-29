@@ -123,3 +123,25 @@ limitingConeAngle/specularExponent、`feDiffuseLighting` surfaceScale/diffuseCon
   （`resvg/src/image.rs` 只打一条 `log::warn!`）；实测同一区域唯一颜色数 6 → 792（cairosvg 817）。
 - `--target-width`/`--scale` 未实现（**不做**，见 `../ARCHITECTURE.md` §已定型的决定）；`--auto-fix` 一类的上游文档声明
   而实现里没有的功能，**一律不按文档实现**（按实现取舍，标"待议"）。
+
+## 8. 文字转曲检测（只读，W10）
+
+`src/convert/traced.rs` 只回答"这批输入里**可能**含文字转曲"，**不写回任何结构、不改渲染**。它看的是
+**转换前的原始解析树**（`plot-grid` 的 `prepare` 在自动 convert 前调用 `detect_source`；`convert
+--report-traced` 也在转换前解析），因为转换后的字形已经变成 `<polygon>`，结构证据会被抹掉。
+
+- **候选组**：不在定义容器内、无 `<text>/<tspan>` 后代、直接子元素全是 `<path>` 且 1–3 个；每条路径闭合、
+  展平点数 ≥8、子路径 1–8；组 bbox 高/宽 ∈[0.28,2.5]；有可见填充；非虚线；填充率过高或单路径覆盖画布
+  >50% 的实心块被排除（散点标记）。
+- **强证据**（任一 ⇒ high）：文本式 id（`text\d*`/`glyph`/…）、组内 `d` 逐字节重复（填充+描边双份的惯用写法）、
+  归一化形状指纹重复、`<use href="#glyph-…">` 引用字形定义。
+- **中等证据**（≥2 ⇒ medium）：彩色填充 + 白色/无描边、同一基线、同排高度带、字距。全直线段只是 +1 加分，
+  **不是门槛**；贝塞尔/圆弧字形同样检出。
+- **字体佐证可选**：只有同一文件存在真 `<text>` 且其 `font-family` 在本机可查时，才用该字体的
+  cap-height/em 估算字号；找不到就整项跳过，**不硬编码 DejaVu**，也不影响 high/medium。
+- **报告**：`convert --report-traced` 打逐候选行 + 每文件 `glyphs: distinct=K …` + 汇总；**从不打印完整
+  `d`**。`plot-grid` 默认只把 **high** 聚合为一行 W10（`--traced-text=off` 可静默），`--verbose` 才给逐候选
+  详情和两条处置策略。medium 不进默认输出。
+- **已知边界**：环形配体标签这类极宽字（aspect 0.16–0.21）会被 bbox 门排除；白填充散点标记会被填充门排除；
+  这两类都是**有意偏保守**（宁可漏报，不把普通几何误报成文字）。检测器不做 OCR、不做字形还原、不推断
+  字体/字符。

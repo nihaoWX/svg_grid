@@ -12,11 +12,12 @@
   + `stroke-width` + `rotate(a,x,y)`（`<path>` R5 起；分界见 `ARCHITECTURE/tag-protocol.md`）。
   布局语义 cowplot 式（`--height` 可省、`--rel-*` 是倍数、省略即按面板纵横比零变形、`--input none` 垫片、
   `rel_*` fail-closed）；`--normalize-input-max-side` 归一化（几何/`font-size`/`stroke-width`/`style` 长度/
-  `textLength` 一起缩）。**测试 789 项**（491 lib + 62 main + 236 selftest，R42 起单 crate）全绿，
+  `textLength` 一起缩）。**测试 815 项**（507 lib + 62 main + 246 selftest，R42 起单 crate）全绿，
   `fmt`/`clippy -D warnings` 干净。
 - **`doctor` 全量**：**57 pass / 0 fail / 1 skip**（`matplotlib/mathtext` 按 MANIFEST 计 SKIP）。
-- **告警 W1–W9**：W1–W6/W9 **非致命**（只走 stderr、**默认静音**，`--verbose` 才展开；退出码与产物字节都不变），
-  **W7（值被原文保留）例外：`plot-grid` 路径非 verbose 也打**（R63；`convert` 不缩放，非有限值由
+- **告警 W1–W10**：W1–W6/W9 **非致命**（只走 stderr、**默认静音**，`--verbose` 才展开；退出码与产物字节都不变），
+  **W7（值被原文保留）与 W10（输入含文字转曲）例外：`plot-grid` 路径非 verbose 也打**（R63 / 2026-11-29；
+  W10 是 `INSTRUCTIONS.md` 的必要信息，`--traced-text=off` 可静默；`convert` 不缩放，非有限值由
   `--check` 直接 fail-closed，R65）；
   **W3（给已带字母的输入再加非空字母）rc=2**、**W8（缺标签字体族）rc=3**，两者都**不写产物**、不依赖 `--verbose`；
   正常路径 stderr 0 字节；`convert` 子命令同样受静音控制（契约见 `ARCHITECTURE/warnings.md`）。
@@ -24,6 +25,11 @@
   三种来源可入流水线；`<path>` 出形态决策表、`clipPath` 矩形化、非等比 `<image>` 烘框、描边显式化、
   `style` 百分比解析、`<defs>` mask/marker/filter 与 pattern 单位语义（R37–R41）。
   **D1 已修**：≥3 子路径的填充 path 改为展平多轮廓 `<path>`（M/L/Z），字形孔不再填死。
+- **文字转曲检测（2026-11-29）**：`src/convert/traced.rs` 只读检测转换前的树；三档判据（结构/重复/形状聚类为
+  强证据，行基线/样式/字距为中证据，字体 cap-height 为可选佐证）。`convert --report-traced` 打逐候选报告；
+  `plot-grid` 默认把 high 聚合为一行 W10，`--verbose` 展开逐候选与两条处置策略，`--traced-text=off` 静默。
+  **不改 `data-scale`/渲染/产物字节**。五个 raw 夹具命中 15/24/17/11/21；环标签（aspect<0.28）与白填充散点
+  标记为有意漏报，BACE1_A 仍差 5 个未解释（见 PR 证据）。
 - **成品交付前检查**：`scripts/check_deliverable.py`（薄壳 + `deliverable_checks/` 包）两条检查（死白带 /
   外框 2 px 墨迹 = 0），`--selftest` 自证；判据唯一来源见 `ARCHITECTURE/check-deliverable.md`。
 - **文档**：`docs/general-figure-guide/` = 本工具自带的组图 skill（首选 `02a` = `svg_grid`，回退 `02b` = cowplot；
@@ -41,6 +47,10 @@
 
 （细节在账本与 `ARCHITECTURE.md`，不在此重复。）
 
+- 2026-11-29 **文字转曲检测 + W10 必要信息**：新增只读 `src/convert/traced.rs`（high/medium、形状聚类、可选
+  cap-height 佐证）与 `convert --report-traced`；`plot-grid` 默认 W10 一行、`--verbose` 逐候选详情与两条处置
+  策略、`--traced-text=off` 静默。原始夹具命中 15/24/17/11/21；环标签/散点标记为有意漏报。测试 789→815，
+  `cargo fmt --check`/`clippy -D warnings` 干净；不改渲染与产物字节。
 - 2026-11-25 **R66–R66b 墨迹判据 + `--rel-*` 拒非正数**：`ink_bbox` 的 `Ctx` 带 `{paint, visible, opaque}`，
   closed 图元要 `paints()`、`line` 要 `stroke_paints()`、`image` 只看 `visible`，`url(#id)` 复用 `Paint::inherit`
   ⇒ `fill="none"`/`stroke-width="0"`/`visibility="hidden"`/`<g opacity="0">` 的越界元素不再报 W6（d1render

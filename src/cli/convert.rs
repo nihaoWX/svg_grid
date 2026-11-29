@@ -7,7 +7,7 @@
 //! implementation and one installed binary.
 //!
 //! ```text
-//! svg_grid convert --input PANEL.svg [--output OUT.svg] [--check] [--report] [--force]
+//! svg_grid convert --input PANEL.svg [--output OUT.svg] [--check] [--report] [--report-traced] [--force]
 //! ```
 //!
 //! The parameter surface, the messages and the exit codes live in
