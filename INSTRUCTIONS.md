@@ -3,7 +3,12 @@
 是一个通用svg组图库，可以处理来自多种语言绘图库导出的svg，使用的逻辑和cli参数是模仿R语言的`cowplot`包，因为我认为这个组图方式很舒适，同时我也强烈建议组图的一些逻辑可以直接抄它。
 `svg_grid`和`general-figure-guide`的关系：`svg_grid`只是一个库不是一个skill，`docs/general-figure-guide`是一个skill，而这个skill依赖`svg_grid`。
 所以总结来说，本质上`svg_grid`这个仓库是在开发一个提供给agent使用的组图工具，`svg_grid`这个组图库是`general-figure-guide`运行的基础，`general-figure-guide`是外部的使用快捷入口。
-本仓的skill和库也是做给大众使用的，因此skill里面不要引用本地的路径，如果需要参考资料需要将参考资料放进安装结果里面。
+
+# 发布
+
+- 本仓的skill和库也是做给大众使用的，因此skill里面不要引用本地的路径，如果需要参考资料需要将参考资料放进安装结果里面。
+- 本svg_grid同时适配linux和win，每次更新后在GitHub Actions编译release，然后发布到github的release。
+- 本svg_grid的安装直接走curl命令。install.sh或者ps1就只做svg_grid本体的安装不做skill的，在README.md里纯提示词告诉agent我们的skill在哪里然后告知本仓需要同时安装svg_grid+general-figure-guide才可以正常接入agent使用。
 
 # 重要的组图例子
 
