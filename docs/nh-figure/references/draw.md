@@ -34,7 +34,7 @@
 ## 正式绘图
 出图或者调图都适用这一套规则，因此都可以参考。loop的意思是说出图/调图大概率不是一下就行，可能需要模型多轮通过视觉体会和思考才能做出好的审美的图。
 - 模型需要思考：想象用户将要发大刊，模型需要思考这个审美是否真的符合发表级。
-- 图的风格：`nh-figure`基于`svg_grid`这个库，`svg_grid`会储存不同的绘图风格提示词，可以运行`svg_grid style`查看已有的风格，如果用户没有特别要求，那就`default`。
+- 图的风格：`nh-figure`基于`svg_grid`这个库，`svg_grid`会储存不同的绘图风格提示词，可以运行`svg_grid style --list-draw-style`查看已有的绘图风格的简洁，然后运行`svg_grid style --view-draw-style <name>`查看具体绘图风格是什么规则，如果用户没有特别要求，那就`default`。
 - 图的格式：单张图默认输出为svg + png（至少300dpi）。至少每张图输出一个svg。
 - svg是必须的：因为`nh-figure`生态围绕svg，所以ggplot/matplotlib或者其他绘图库画的图需要先转为svg格式存盘。
 
