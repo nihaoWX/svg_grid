@@ -16,7 +16,7 @@
 - 5个散图经典例子1：A, B, C, D, E。A和B和C横向组合为AB组合图，然后D，E横向组合为DE组合图，然后ABC和DE上下组合形成ABCDE(共5格无NULL)最终5散图的组图结果。 
 - 5个散图经典例子2：A, B, C, D, E。A和B和C横向组合为ABC组合图，然后D，E，NULL横向组合为DE组合图，然后ABC和DE上下组合形成ABCDE(共6格有NULL)最终5散图的组图结果。
 
-# 网格组图/组合图的定义，各参数行为
+# 网格组图/组合图的定义，subcommand`plot-grid`各参数行为
 
 ## 散图的顺序
 
@@ -76,6 +76,34 @@ agent遇到这种情况最好是这样，以下策略建议写进--verbose的返
 1. 如果图不需要拉伸，那就不用管，因为图不拉伸文字转曲看起来还是正常的，只有在图拉伸的时候文字转曲会视觉上很明显被拉伸。
 2. 如果图需要拉伸，最好直接重新出图尝试出无文字转曲的，实在不行手动编辑svg。
 
+# subcommand `style`
+
+允许用户储存和查看不同的组图/出图+调图（出图和调图实际上共用）风格。实际上这个功能很简单，就只是储存不同的提示词而已。我们会初始内置一些风格参考，用户可以定义和储存自己的风格。
+
+这些提示词作为md直接储存在数据根，组图对应`assembly/`，出图/调图对应`draw/`。例如`svg_grid/style/draw/default.md`(这个是我们内置的默认风格)，`svg_grid/style/draw/style1.md`（这里随便起什么名字都行，style1只是一个示例）。同理`assembly/`就是`svg_grid/style/assembly/default.md`。
+
+## `draw/`和`assembly/`储存的md有格式要求
+
+跟skill类似，md的开头必须符合
+```markdown
+---
+name: xxx
+description: xxx
+---
+```
+
+## `--list-assembly-style`/`--list-draw-style`
+
+运行后现场读取（好处就是实时刷新，想删style直接去数据根删了就行）并直接列出当前在`svg_grid/style/{assembly/, draw/}`数据根的可用风格，但是只显示`name`和`description`。
+
+## `--view-assembly-style <name>`/`--view-draw-style <name>`
+
+直接全量返回对应名称的md的内容
+
+## `--add-assembly-style <path>`/`--add-draw-style <path>`
+
+直接输入一个md的路径，然后会把这个md复制到数据根的`assembly/`或`draw/`，同时检查md格式是否符合要求，不符合就拒绝。
+
 # 期望的agent组图流程
 
 ## 网格组图，组合图，组图顺序允许复杂版面
@@ -108,4 +136,4 @@ agent遇到这种情况最好是这样，以下策略建议写进--verbose的返
 # 本仓的目录规划
 
 - `tests/user_tests`存放我对`svg_grid`的真实体验，会有当时测试的commit id
-- `tools/svg_grid/docs/general-figure-guide/`是唯一真源，另一个仓`tools/manuscripts_skills/general-figure-guide`不用管也不用更新。
+- `tools/svg_grid/docs/general-figure-guide/`是唯一真源，另一个仓`tools/manuscripts_skills/general-figure-guide`不用管也不用更新，但是我最新的规划决定重构这个`general-figure-guide`为`nh-figure`，所以后续应该不会继续维护它了。

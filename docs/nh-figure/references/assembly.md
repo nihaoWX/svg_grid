@@ -1,12 +1,7 @@
 # WORKFLOW
 
-- 1. 明确组图事宜
-- 2. 组图
-- 3. 模型视觉确认
-
-# 明确组图事宜
-
-哪些图要组，是否有限定排版，组几张大图等等
+- 1. 组图
+- 2. 模型视觉确认
 
 # 组图
 
@@ -25,10 +20,10 @@ options: 以下只讲`plot-grid`的。
 - `--ncol <n>`: 同理，指定列数。同时缺`--nrow`和`--ncol`时会自动采取接近正方形的布局`cols = ceil(sqrt(inputs)), rows = ceil(inputs/cols)`。
 - `--rel-widths <list>`: 指定每行每个panel的占比，`<list>`的数字顺序与`--input`的一致，如果输入`--rel-width 1,2,3`，和按顺序`--input`了fig1，fig2，fig3，那么这三张图的宽度比值会是1:2:3。如果缺此参数，默认都是1
 - `--rel-height <list>`: 同理，这个是高度。默认都是1
-- `--plot-margin <all>|<top,right,bottom,left>`: output图的外围白边留多少，不算`--label`的，并且margin可以累积，默认24
-- `--labels [A,B,...]`: 按照左到右，上到下的顺序给每个panel的左上角加上ABCD。如果只给一个`--labels`后面不跟值，那么就自动按顺序加ABCD。`--labels none`或者直接不给`--labels`就是不加ABCD。
+- `--plot-margin <all>|<top,right,bottom,left>`: output图的外围白边留多少，不算`--label`的，并且margin可以累积，不给此参数和直接输入`--plot-margin`不跟多少都是直接4个边都24。
+- `--labels A,B,... | auto | AUTO`: 如果输入`A,B,...`的话，按照左到右，上到下的顺序给每个panel的左上角加上ABCD。如果给`--label auto`就会自动给小写的abcd，如果给`--labels AUTO`就会给大写的ABCD。如果只给一个`--labels`后面不跟值，那么就自动按顺序加大写的ABCD。`--labels none`或者直接不给`--labels`就是不加ABCD或abcd。
 - `--labels-sizes <auto>|<pt>`: 就是label的大小，不给此参数默认或`--labels-sizes auto`，字体大小为2.7%的width。
-- `--label-fontfamily <list>`: CSS family list, 缺此参数默认Arial
+- `--label-fontfamily <list>`: CSS family list, 缺此参数默认Arial, 当输入带空格的字体名称需要加引号例如`--label-fontfamily 'Times New Roman'`。这里输入list的原因就是这代表回退链，第一个可用者生效。
 - `--label-fontface <face>`: 默认加粗即`bold`
 - `--list-fonts`: 列出本地`svg_grid`数据根的`--labels`的字体，数据根里面会装一些字体，win在`%USERPROFILE%/svg_grid/fontlib`，linux在`<home>/svg_grid/fontlib`。
 - `--verbose`: `svg_grid`默认省略一些无关紧要的返回，正常情况下不需要加这个参数，加上这个参数会全量返回。
@@ -65,7 +60,7 @@ options: 以下只讲`plot-grid`的。
 
 要组的图多，要整理的多就派子agent
 - 1. 准备svg/png格式的图：每个 panel 单独svg/png，最好是svg，实在不行就png，`svg_grid`可以混合svg，png组图，但是用png就丧失了可调整性。
-- 2. 确认组图风格：运行`svg_grid style --list-assembly-style`按需查看具体组图什么要求。
+- 2. 确认组图风格：运行`svg_grid style --list-assembly-style`后按需运行`svg_grid style --view-assembly-style <name>`查看具体组图风格。
 - 3. 组图: 参考上述
 
 # 模型视觉确认
