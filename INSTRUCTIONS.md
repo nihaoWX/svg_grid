@@ -149,6 +149,7 @@ description: xxx
 # general-figure-guide或nh-figure
 
 `nh-figure`是我在2026-12-14建立的一个skill，实际上是`general-figure-guide`的大减token试行版，因为我不确认改了之后效果怎么样，所以我就先分开做。
+`nh-figure`目前主要由我维护，模型不要随意更改。
 
 ## 出图风格1（默认）
 截止到commit id`3eae74e`之前，出图的风格是那种配色过低饱和的，我不太喜欢，但是图本身的形状之类的我还算比较满意。配色这里原本的低饱和风格我在多次的真实场景测试中发现出的图颜色很淡，显得整个图很空
