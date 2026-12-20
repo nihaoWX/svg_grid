@@ -26,6 +26,7 @@ mod fonts;
 mod labels;
 mod layout;
 mod refs;
+mod style;
 mod textref;
 mod traced_report;
 mod traced_text_warning;

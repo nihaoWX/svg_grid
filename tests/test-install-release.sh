@@ -53,7 +53,19 @@ if [ "$head" -eq 1 ]; then
   printf 'https://github.com/nihaoWX/svg_grid/releases/tag/%s\n' "${FAKE_LATEST_TAG:-v0.1.0}"
   exit 0
 fi
-rel="${url#https://github.com/nihaoWX/svg_grid}"
+case "$url" in
+  https://raw.githubusercontent.com/nihaoWX/svg_grid/main/*)
+    if [ "${FAKE_FAIL_RAW:-0}" = "1" ]; then
+      printf 'curl: (22) fake raw failure\n' >&2
+      exit 22
+    fi
+    rel="/raw/${url#https://raw.githubusercontent.com/nihaoWX/svg_grid/main/}" ;;
+  https://github.com/nihaoWX/svg_grid/*)
+    rel="${url#https://github.com/nihaoWX/svg_grid}" ;;
+  *)
+    printf 'curl: (22) 404 %s\n' "$url" >&2
+    exit 22 ;;
+esac
 if [ ! -f "$FAKE_ROOT$rel" ]; then
   printf 'curl: (22) 404 %s\n' "$url" >&2
   exit 22
@@ -82,6 +94,13 @@ chmod 0755 "$work/pkg2/svg_grid"
 tar -czf "$fake/releases/download/v0.2.0/$asset" -C "$work/pkg2" svg_grid
 sha256sum "$fake/releases/download/v0.2.0/$asset" | sed "s# .*/# #" > "$fake/releases/download/v0.2.0/SHA256SUMS"
 
+# Default style sources served from the fake main branch.
+mkdir -p "$fake/raw/docs/plot-style-examples/style1"
+printf -- '---\nname: default\ndescription: 默认组图风格\n---\n\n# assembly body\n' \
+  > "$fake/raw/docs/plot-style-examples/style1/default-assembly.md"
+printf -- '---\nname: default\ndescription: 默认调图/出图风格\n---\n\n# draw body\n' \
+  > "$fake/raw/docs/plot-style-examples/style1/default-draw.md"
+
 # A release with a deliberately wrong checksum.
 bad="$work/fake-bad"
 cp -a "$fake" "$bad"
@@ -109,6 +128,21 @@ if [ -x "$prefix/svg_grid" ]; then ok "binary is installed and executable"; else
 expect_eq "$("$prefix/svg_grid" --version 2>/dev/null || true)" "svg_grid 0.1.0" "installed binary runs"
 expect_contains "$out" "installed: $prefix/svg_grid" "reports the install location"
 expect_contains "$(cat "$work/curl.log")" "/releases/latest/download/$asset" "uses the latest asset URL"
+expect_contains "$(cat "$work/curl.log")" "https://raw.githubusercontent.com/nihaoWX/svg_grid/main/docs/plot-style-examples/style1/default-assembly.md" "downloads the default assembly style from main"
+expect_contains "$(cat "$work/curl.log")" "https://raw.githubusercontent.com/nihaoWX/svg_grid/main/docs/plot-style-examples/style1/default-draw.md" "downloads the default draw style from main"
+home_style="$work/home/svg_grid/style"
+if cmp -s "$fake/raw/docs/plot-style-examples/style1/default-assembly.md" "$home_style/assembly/default.md"; then
+  ok "default assembly style is installed"
+else
+  no "default assembly style missing or altered"
+fi
+if cmp -s "$fake/raw/docs/plot-style-examples/style1/default-draw.md" "$home_style/draw/default.md"; then
+  ok "default draw style is installed"
+else
+  no "default draw style missing or altered"
+fi
+expect_contains "$out" "styles: $home_style/assembly/default.md and $home_style/draw/default.md" "install reports the styles"
+expect_not_contains "$out" "installs the svg_grid binary only" "install no longer says binary only"
 
 # The archive must contain the binary only (no skill, no fonts, no fixtures).
 entries="$(tar -tzf "$fake/releases/latest/download/$asset")"
@@ -126,12 +160,47 @@ expect_contains "$err" "SHA256 mismatch" "tampered checksum is reported"
 expect_contains "$err" "nothing was installed" "tampered checksum says nothing was installed"
 if [ ! -e "$badprefix" ]; then ok "tampered checksum wrote no files"; else no "tampered checksum created $badprefix"; fi
 
+# ── 2b. a failed style download preserves existing binary and styles ───────────────
+prefix_before="$(cat "$prefix/svg_grid")"
+printf 'existing assembly marker\n' > "$home_style/assembly/default.md"
+printf 'existing draw marker\n' > "$home_style/draw/default.md"
+if out="$(env PATH="$work/bin:$PATH" HOME="$work/home" FAKE_ROOT="$fake" FAKE_FAIL_RAW=1 \
+    bash "$installer" --prefix "$work/prefix-style-fail" 2>"$work/err")"; then
+  status=0
+else
+  status=$?
+fi
+err="$(cat "$work/err")"
+if [ "$status" -ne 0 ]; then ok "failed style download fails (rc=$status)"; else no "failed style download exited 0"; fi
+expect_contains "$err" "style download failed" "failed style download is reported"
+expect_contains "$err" "Fix:" "failed style download carries Fix:"
+expect_eq "$(cat "$home_style/assembly/default.md")" "existing assembly marker" "failed download preserves the existing assembly style"
+expect_eq "$(cat "$home_style/draw/default.md")" "existing draw marker" "failed download preserves the existing draw style"
+if [ ! -e "$work/prefix-style-fail" ]; then ok "failed style download writes no binary"; else no "failed style download created the prefix"; fi
+expect_eq "$(cat "$prefix/svg_grid")" "$prefix_before" "failed style download leaves the installed binary untouched"
+# Restore the installed default styles for the --check tests.
+cp "$fake/raw/docs/plot-style-examples/style1/default-assembly.md" "$home_style/assembly/default.md"
+cp "$fake/raw/docs/plot-style-examples/style1/default-draw.md" "$home_style/draw/default.md"
+
+# A downloaded style with invalid frontmatter is rejected before anything is written.
+badstyle="$work/fake-badstyle"
+cp -a "$fake" "$badstyle"
+printf 'not frontmatter\n' > "$badstyle/raw/docs/plot-style-examples/style1/default-draw.md"
+run_install "$badstyle" --prefix "$work/prefix-badstyle"
+if [ "$status" -ne 0 ]; then ok "malformed downloaded style fails (rc=$status)"; else no "malformed downloaded style exited 0"; fi
+expect_contains "$err" "style is first line must be ---" "malformed downloaded style is reported"
+expect_eq "$(cat "$home_style/draw/default.md")" "$(cat "$fake/raw/docs/plot-style-examples/style1/default-draw.md")" "malformed downloaded style preserves the existing draw style"
+if [ ! -e "$work/prefix-badstyle" ]; then ok "malformed downloaded style writes no binary"; else no "malformed downloaded style created the prefix"; fi
+
 # ── 3. dry-run writes nothing ──────────────────────────────────────────────────────
 dryprefix="$work/prefix-dry"
 run_install "$fake" --prefix "$dryprefix" --dry-run
 expect_status 0 "dry-run"
 expect_contains "$out" "/releases/latest/download/$asset" "dry-run prints the asset URL"
 expect_contains "$out" "dry-run: binary     $dryprefix/svg_grid" "dry-run prints the destination"
+expect_contains "$out" "dry-run: style      $work/home/svg_grid/style/assembly/default.md <- https://raw.githubusercontent.com/nihaoWX/svg_grid/main/docs/plot-style-examples/style1/default-assembly.md" "dry-run prints the assembly style plan"
+expect_contains "$out" "dry-run: style      $work/home/svg_grid/style/draw/default.md <- https://raw.githubusercontent.com/nihaoWX/svg_grid/main/docs/plot-style-examples/style1/default-draw.md" "dry-run prints the draw style plan"
+expect_not_contains "$out" "dry-run: note       binary only" "dry-run note mentions the styles"
 if [ ! -e "$dryprefix" ]; then ok "dry-run wrote nothing"; else no "dry-run created $dryprefix"; fi
 expect_eq "$(wc -l < "$work/curl.log" | tr -d ' ')" "0" "dry-run made no network calls"
 
@@ -149,7 +218,24 @@ expect_status 0 "--check when current"
 expect_contains "$out" "status:    up to date" "--check says up to date"
 expect_contains "$out" "latest:    v0.1.0" "--check prints the latest tag"
 expect_contains "$out" "PATH:" "--check reports PATH presence"
+expect_contains "$out" "styles:    default styles present" "--check reports the default styles"
 expect_not_contains "$out" "skill" "--check has no skill lines"
+
+# Missing style file => --check rc 2 and names the file.
+mv "$home_style/draw/default.md" "$work/draw-style.bak"
+latest_tag="v0.1.0"
+run_install "$fake" --prefix "$prefix" --check
+expect_status 2 "--check when a default style is missing"
+expect_contains "$out" "styles:    default draw style missing at $home_style/draw/default.md" "--check names the missing style"
+expect_not_contains "$out" "status:    up to date" "--check does not say up to date when a style is missing"
+mv "$work/draw-style.bak" "$home_style/draw/default.md"
+
+# Malformed style frontmatter => --check rc 2.
+printf 'bad\n' > "$home_style/assembly/default.md"
+run_install "$fake" --prefix "$prefix" --check
+expect_status 2 "--check when a default style is malformed"
+expect_contains "$out" "styles:    default assembly style first line must be --- at $home_style/assembly/default.md" "--check reports malformed style frontmatter"
+cp "$fake/raw/docs/plot-style-examples/style1/default-assembly.md" "$home_style/assembly/default.md"
 
 latest_tag="v0.2.0"
 run_install "$fake" --prefix "$prefix" --check
@@ -175,6 +261,11 @@ expect_contains "$(cat "$work/err")" "cannot determine the latest release" "hard
 run_install "$fake" --help
 expect_status 0 "--help"
 expect_contains "$out" "usage: install.sh" "--help prints usage"
+expect_contains "$out" "default style" "--help mentions the default styles"
+expect_contains "$out" "does NOT" "--help says what is not installed"
+expect_contains "$out" "install fixtures" "--help still points source install for fixtures/fonts"
+expect_not_contains "$out" "installs the binary ONLY" "--help no longer says binary ONLY"
+expect_not_contains "$out" "installs the agent skill" "--help does not claim the skill is installed"
 run_install "$fake" --bogus
 expect_status 2 "unknown flag"
 expect_contains "$err" "unknown argument --bogus" "unknown flag is explained"
@@ -213,6 +304,38 @@ if [ -f "$ps1" ] && grep -Fq '[Microsoft.Win32.Registry]::SetValue' "$ps1" && gr
   ok "install.ps1 writes PATH through Registry.SetValue with a preserved kind"
 else
   no "install.ps1 writes PATH through Registry.SetValue with a preserved kind"
+fi
+
+# ── 8. install.ps1 default style guards (static: PowerShell is not run on Linux) ────
+if [ -f "$ps1" ] && grep -Fq "default-assembly.md" "$ps1" && grep -Fq "default-draw.md" "$ps1"; then
+  ok "install.ps1 references both default style sources"
+else
+  no "install.ps1 references both default style sources"
+fi
+if [ -f "$ps1" ] && grep -Fq "raw.githubusercontent.com/\$Repo/main" "$ps1"; then
+  ok "install.ps1 reads the default styles from main raw URLs"
+else
+  no "install.ps1 reads the default styles from main raw URLs"
+fi
+if [ -f "$ps1" ] && grep -Fq "svg_grid\\style" "$ps1" && grep -Fq "assembly\\default.md" "$ps1" && grep -Fq "draw\\default.md" "$ps1"; then
+  ok "install.ps1 targets <home>\\svg_grid\\style\\{assembly,draw}\\default.md"
+else
+  no "install.ps1 targets <home>\\svg_grid\\style\\{assembly,draw}\\default.md"
+fi
+if [ -f "$ps1" ] && grep -Fq "Get-StyleProblem" "$ps1" && grep -Fq "Install-StyleFile" "$ps1"; then
+  ok "install.ps1 validates styles and stages them through temp files"
+else
+  no "install.ps1 validates styles and stages them through temp files"
+fi
+if [ -f "$ps1" ] && grep -Fq "dry-run: style" "$ps1"; then
+  ok "install.ps1 DryRun prints the style plan"
+else
+  no "install.ps1 DryRun prints the style plan"
+fi
+if [ -f "$ps1" ] && ! grep -Fq "installs the svg_grid binary only" "$ps1" && grep -Fq "default styles only" "$ps1"; then
+  ok "install.ps1 notes mention the default styles, never the skill"
+else
+  no "install.ps1 notes mention the default styles, never the skill"
 fi
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"

@@ -11,6 +11,9 @@ svg_grid plot-grid --input A.svg [...] --plan
 svg_grid convert --input PANEL.svg [--output OUT.svg] [--check] [--report] [--force]
                                             # 方言 → 协议格式（R42 起是同一二进制里的模块）
 svg_grid doctor [--fixtures <dir>]          # 自检：把 fixture 集整体跑一遍（见 ARCHITECTURE/testing.md）
+svg_grid style --list-assembly-style | --list-draw-style
+svg_grid style --view-assembly-style <name> | --view-draw-style <name>
+                                            # 现场读取数据根里的风格 md（见下 §style）
 svg_grid --help | -h                        # 用法，**stdout**，退出 0
 svg_grid --version                          # 版本，stdout，退出 0
 ```
@@ -32,6 +35,42 @@ svg_grid --version                          # 版本，stdout，退出 0
 - 参数**有意保持少**，且每个参数都要么有智能默认、要么是"用户真要改才传"的旋钮；
   文档/skill 里**不再复述**参数语义（`--help` 是唯一权威）。
 - 帮助文本必须**覆盖全部 flag**（单测锁死：解析器认识的每个 flag 都要在帮助文本里出现一次）。
+
+## `style`：风格提示词的现场读取（R69）
+
+规格来自 `INSTRUCTIONS.md` 的 `# subcommand style` 与 `docs/nh-figure/references/style.md`。
+
+- **语法**：`svg_grid style` 后**恰好**一个动作 flag：
+  `--list-assembly-style`、`--list-draw-style`、`--view-assembly-style <name>`、
+  `--view-draw-style <name>`（`--flag value` 用空格分隔；不支持 `--view-...=<name>`）。
+  未知 flag、缺少值、同时给多个动作、没有动作都是用法错：stderr 一句话并提示
+  `svg_grid --help`，退出 **2**。`-h/--help` 照常优先于一切，打印全局帮助（含本段四个 flag），退出 0。
+- **数据根（运行时解析）**：`src/cli/style.rs` 只从 `home::data_root()` 取根；CLI 层不拼编译期路径。
+  数据文件在 `<home>/svg_grid/style/assembly/*.md`（assembly）与
+  `<home>/svg_grid/style/draw/*.md`（draw），`<home>` 按 `home.rs`：`HOME` → `USERPROFILE`，空值跳过。
+  **只认小写 `.md`** 后缀的普通文件（`UPPER.MD` 等忽略；子目录忽略）。
+  - `HOME`/`USERPROFILE` 都未设或为相对路径 ⇒ 数据根无法定位：stderr 说明，退出 **3**（配置错），
+    **不**读/写 cwd 下的相对 `svg_grid`，更不会 panic。
+  - 风格目录不存在或为空 ⇒ 正常空集合：`--list-*` stdout 空、退出 0；`--view-*` 都按"找不到 name"退出 2。
+  - 风格目录存在但读不了/不是目录 ⇒ stderr 点名 + `Fix:`，退出 **3**（配置错）。
+- **frontmatter 规则**：文件按 UTF-8 读；非法 UTF-8 算不合规。第一行必须**恰好**是 `---`
+  （UTF-8 BOM 使其变成 `\u{feff}---`，判不合规）；后续某行恰好是 `---` 时块结束（没有闭合行 ⇒ 不合规）。
+  行尾支持 LF 与 CRLF；块内每行按第一个 `:` 切成 `key: value`，key 与 value 两端空白裁剪；
+  `name:` 与 `description:` 两个字段**必须出现且非空**（其他 key 忽略，缺行/空值/重复取最后值）。
+  正文是闭合 `---` 行之后的剩余内容。问题文案点名文件 + 具体问题 + 一行 `Fix:`。
+- **`--list-*`**：stdout 只列每个合规 md 的 `name — description`（一行一条，按 name、再按文件名稳定排序；
+  **绝不打印正文**）。遇到本目录里**任意**不合规 md：stderr 逐个点名文件 + 问题 + `Fix:`，并且该次命令
+  **退出 2（fail-closed）**；但 stdout 仍列出所有合规项（便于按 INSTRUCTIONS 跑 list 检查格式）。
+- **`--view-*`**：在对应目录里按合规文件的 `name` 匹配（多个同名时按文件名序取第一个；合规匹配优先于
+  同名坏文件）。命中合规文件 ⇒ stdout **逐字节原样输出整个 md**（含 frontmatter，用 `print!`，不追加
+  换行），退出 0。找不到 name ⇒ stderr 点名请求的 name + 可用 name 列表 + `Fix:`，退出 **2**。
+  只命中不合规文件（frontmatter 的 `name` 等于请求名，或文件名 stem 等于请求名）⇒ stderr 点名文件 +
+  问题 + `Fix:`，退出 **2**。
+- **退出码汇总**：0 = 列出/查看成功（含空目录 list）；2 = 用法错、数据目录内有不合规 md（list 仍出合规行）、
+  未知 name、view 命中不合规 md；3 = 数据根无法定位、风格目录不可读/不是目录。
+- **可注入与单测**：读取/解析函数都接收 `root: &Path`（`parse_md`、`list(kind, root)`、
+  `view(kind, name, root)`），单测只用临时目录、不读 `$HOME`；CLI 层只调用 `home::data_root()`。
+  `tests/selftest/style/` 用临时 `HOME` 跑真实二进制覆盖逐字节 view、fail-closed list 与空目录。
 
 ## `--verbose`：默认静音，按需展开（2026-11-22 用户定）
 
@@ -94,7 +133,8 @@ note: …                                                 # 每个输入恰好�
 - `-h/--help` 在**取值之前**被特判：`stdout` 打完整帮助，**退出 0**（不是错误）。
 - 未知 flag ⇒ `stderr` 一句话 + 提示 `--help`，退出 **2**。
 - 缺少必需项（`--output` 之类）⇒ 一句话 + 提示 `--help`，退出 **2**。
-- 帮助文本住独立模块（`src/cli.rs`），不塞进 `main.rs`（`main.rs` 只做 `main()` 与委托）。
+- 帮助文本住独立模块（`src/cli/help.rs`），不塞进 `main.rs`（`main.rs` 只做 `main()` 与委托）。
+- `style` 的四个 flag 一样由 `--help` 覆盖（`src/cli/style/tests.rs::help_text_covers_every_style_flag`）。
 
 ## 字体目录解析（**不许编译期绝对路径**）
 

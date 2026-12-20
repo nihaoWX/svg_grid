@@ -1,11 +1,12 @@
 # 在 Windows 上安装 svg_grid
 
-**一句话**：Windows x86_64 直接跑预编译安装脚本，只装 `svg_grid.exe` 并把它加进用户 PATH；
-字体和自检语料要另外准备（脚本不碰它们）。需要自己编译或要数据时，看下面的“从源码安装”。
+**一句话**：Windows x86_64 直接跑预编译安装脚本，装 `svg_grid.exe` 并把它加进用户 PATH，同时把两个默认风格
+（`style\assembly\default.md`、`style\draw\default.md`）放进数据根；字体和自检语料要另外准备（脚本不碰它们）。
+需要自己编译或要数据时，看下面的“从源码安装”。
 
-> 安装脚本**只装二进制**：不装 `tests/fixtures`、不装 Arial / Times New Roman（专有字体，不随仓库分发），
-> 也**不装 skill**。skill 在仓库的 `docs\general-figure-guide\`，由使用方的 agent 按 README 的
-> “给 agent 的提示词”一节自己复制。
+> 安装脚本装二进制与**两个默认风格**，但**不装** `tests/fixtures`、**不装** Arial / Times New Roman
+> （专有字体，不随仓库分发），也**不装 skill**。skill 在仓库的 `docs\general-figure-guide\`，由使用方的
+> agent 按 README 的“给 agent 的提示词”一节自己复制。
 
 ---
 
@@ -17,8 +18,9 @@ Windows 10/11 x64，PowerShell：
 irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1 | iex
 ```
 
-默认装到 `%LOCALAPPDATA%\Programs\svg_grid\svg_grid.exe`，并把该目录追加进**用户** PATH（幂等）。
-**重开一个终端**，然后验证：
+默认装到 `%LOCALAPPDATA%\Programs\svg_grid\svg_grid.exe`，并把该目录追加进**用户** PATH（幂等）；
+同时从 `main` 下载两个默认风格到 `%USERPROFILE%\svg_grid\style\{assembly,draw}\default.md`
+（若设置了 `HOME`，以 `HOME` 为准，与 `home.rs` 一致）。**重开一个终端**，然后验证：
 
 ```powershell
 svg_grid --version
@@ -32,9 +34,9 @@ svg_grid --version
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1))) -Prefix D:\tools\svg_grid
 # 指定版本（缺省 v 会自动补）
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1))) -Version v0.1.0
-# 只检查、不安装：0 = 已安装且最新，2 = 未安装或不是最新，1 = 网络/查询失败
+# 只检查、不安装：0 = 已安装且最新且默认风格齐备，2 = 未安装/不是最新/风格缺失或不合法，1 = 网络/查询失败
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1))) -Check
-# 只看下载地址和目标路径，不写文件
+# 只看二进制与默认风格的下载地址、目标路径，不写文件也不下载
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1))) -DryRun
 ```
 
@@ -78,8 +80,9 @@ svg_grid doctor
 ## 3. 从源码安装（开发者 / 需要数据时）
 
 Windows 上 `scripts/install-from-source.sh` 需要 bash（WSL，或装了 `rsync`/`fontconfig` 的 Git Bash），
-它负责编译、装二进制、同步语料、从本机复制字体。Git Bash 通常没有 `rsync`/`fc-match`，可加
-`--no-fixtures --no-fonts` 只装二进制，再按第 2 节手动准备数据；或者直接照下面的 3.1/3.2 手动三步做。
+它负责编译、装二进制、同步语料、从本机复制字体、同步两个默认风格。Git Bash 通常没有 `rsync`/`fc-match`，可加
+`--no-fixtures --no-fonts` 跳过语料与字体（默认风格仍会同步；再加 `--no-styles` 可跳过默认风格），再按第 2 节手动准备数据；
+或者直接照下面的 3.1/3.2 手动三步做。
 
 ```bash
 git clone https://github.com/nihaoWX/svg_grid.git && cd svg_grid

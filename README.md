@@ -21,7 +21,8 @@ R和python的组图很割裂，R的ggplot2系统和python的matplotlib不互通�
 
 # 安装
 
-预编译二进制目前覆盖 **Linux x86_64** 与 **Windows x86_64**。**网络安装脚本**只装 `svg_grid` 二进制本身；
+预编译二进制目前覆盖 **Linux x86_64** 与 **Windows x86_64**。**网络安装脚本**装 `svg_grid` 二进制本身，
+并把两个默认风格（`style/assembly/default.md`、`style/draw/default.md`）从 `main` 同步进数据根；
 不装 `tests/fixtures` 语料、不装 Arial / Times New Roman 字体（专有字体，不随仓库分发），也**不装 skill**
 （skill 在仓库的 `docs/general-figure-guide/`，由使用方的 agent 自己复制，见下一节）。
 
@@ -46,16 +47,17 @@ macOS 与 arm64 Linux 暂时没有预编译包，请从源码安装（见下）�
 svg_grid --version
 ```
 
-**从源码安装（开发者）** —— 编译当前仓库、装二进制、同步自检语料、从本机复制字体：
+**从源码安装（开发者）** —— 编译当前仓库、装二进制、同步自检语料、从本机复制字体、同步两个默认风格：
 
 ```bash
 git clone https://github.com/nihaoWX/svg_grid.git && cd svg_grid
 bash scripts/install-from-source.sh
-bash scripts/install-from-source.sh --check    # 只读自检：二进制/语料/字体
+bash scripts/install-from-source.sh --check    # 只读自检：二进制/语料/字体/默认风格
 ```
 
-再跑一次是幂等的；`--dry-run` 不写任何文件。数据根是用户级的：Linux/macOS 为 `~/svg_grid/`，
-Windows 为 `%USERPROFILE%\svg_grid\`，里面只有 `fontlib/`（字体）与 `fixtures/`（自检语料）。
+再跑一次是幂等的；`--dry-run` 不写任何文件；`--no-styles` 跳过默认风格同步。数据根是用户级的：
+Linux/macOS 为 `~/svg_grid/`，Windows 为 `%USERPROFILE%\svg_grid\`，里面有 `fontlib/`（字体）、
+`fixtures/`（自检语料）与 `style/{assembly,draw}/`（默认风格与用户风格）。
 
 # 给 agent 的提示词（agent prompt）
 

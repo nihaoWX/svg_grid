@@ -20,6 +20,8 @@ usage:
   svg_grid plot-grid --list-fonts [--font-dir <dir>]
   svg_grid convert --input PANEL.svg [--output OUT.svg] [--check] [--report] [--report-traced] [--force] [--verbose]
   svg_grid doctor [--fixtures <dir>] [--only <glob>] [--jobs <n>] [--json] [--keep <dir>]
+  svg_grid style --list-assembly-style | --list-draw-style
+  svg_grid style --view-assembly-style <name> | --view-draw-style <name>
   svg_grid --help | -h
   svg_grid --version
 
@@ -143,13 +145,44 @@ doctor (self-check: run the whole fixture corpus end to end):
   makes doctor exit 1. Fixtures the manifest marks unsupported are SKIPped and
   their `why` is printed. `doctor --help` prints this text.
 
+style (saved style prompts, read live from the data root):
+  The style files are `<home>/svg_grid/style/assembly/*.md` (assembly styles) and
+  `<home>/svg_grid/style/draw/*.md` (draw styles); <home> is HOME, else %USERPROFILE%
+  (see `home.rs`). Only lowercase `.md` files are read. Every file must start with
+  a frontmatter block:
+    ---
+    name: <non-empty>
+    description: <non-empty>
+    ---
+  followed by the prompt body. A missing/empty field, a missing opening or closing
+  `---`, unreadable bytes, or non-UTF-8 makes the file non-compliant.
+  --list-assembly-style   list the assembly styles as one `name — description` line
+                          each (never the body), sorted by name; a missing or empty
+                          style directory is an empty list with exit 0. Any
+                          non-compliant file is named on stderr with its problem and
+                          a `Fix:` line, and the exit code becomes 2 (fail-closed,
+                          while the compliant entries stay on stdout).
+  --list-draw-style       the same for the draw styles.
+  --view-assembly-style <name>
+                          print the matched assembly style file in full, verbatim
+                          (frontmatter included, byte for byte, no added newline).
+  --view-draw-style <name>
+                          the same for the draw styles.
+  An unknown name exits 2 and prints the requested name and the available names; a
+  matched non-compliant file exits 2 naming the file and a `Fix:` line. Exactly one
+  action flag is required; unknown flags, a missing name, or two actions are usage
+  errors (exit 2). When HOME/USERPROFILE is unset or relative the data root cannot
+  be located: stderr explains it and the exit code is 3.
+
 exit codes:
   0  success (non-fatal warnings may be printed to stderr; they never change the code)
   1  runtime failure: I/O, XML parsing, rasterisation; `doctor` found a FAIL; or
      `convert` could not convert its input
-  2  invalid usage or input: unknown flag, bad flag value, malformed input SVG
-  3  configuration error: the font library is missing or empty, or `doctor` cannot
-     find the fixture corpus where it looks for it
+  2  invalid usage or input: unknown flag, bad flag value, malformed input SVG,
+     or a non-compliant / unknown style file in `style`
+  3  configuration error: the font library is missing or empty, `doctor` cannot
+     find the fixture corpus where it looks for it, or the style data root cannot
+     be located / a style directory cannot be read
 
   -h, --help              print this text on stdout and exit 0.
   --version               print the version and exit 0.

@@ -73,6 +73,8 @@ pub(crate) enum Invocation {
     /// (`svg_grid::convert::cli::run_args_as`). This crate models no `convert` flags of
     /// its own — the library's surface is the only one there is.
     Convert(Vec<String>),
+    /// `style …`: parsed and executed by `super::style`.
+    Style(Vec<String>),
 }
 
 /// Everything `plot-grid` accepts, with the documented defaults.
@@ -188,11 +190,9 @@ pub(crate) fn parse(args: &[String]) -> Result<Invocation, CliError> {
         "help" => Ok(Invocation::Help),
         "plot-grid" => Ok(Invocation::PlotGrid(Box::new(parse_plot_grid(rest)?))),
         "doctor" => Ok(Invocation::Doctor(Box::new(super::doctor::parse(rest)?))),
-        // `convert` parses its own flags (`--input/--output/--check/--report/--report-traced/--force`,
-        // plus `-i/-o/-f`): the converter library's parser is the single
-        // implementation, so no value is inspected here. `-h/--help` was already
-        // handled above (it prints svg_grid's help, exit 0).
+        // `convert` and `style` parse their own flags; `-h/--help` was handled above.
         "convert" => Ok(Invocation::Convert(rest.to_vec())),
+        "style" => Ok(Invocation::Style(rest.to_vec())),
         other => Err(CliError::usage(format!("unknown subcommand {other:?}"))),
     }
 }

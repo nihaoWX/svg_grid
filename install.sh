@@ -5,10 +5,11 @@
 #   bash <(curl -fsSL https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.sh)
 #
 # Downloads the fixed-name release asset (svg_grid-x86_64-linux.tar.gz), verifies its
-# SHA256 against SHA256SUMS, and installs the single svg_grid binary. It does NOT install
-# fixtures, fonts, or the agent skill: Arial / Times New Roman are proprietary, and the
-# skill lives in the repository at docs/general-figure-guide/. For data and fonts install
-# from source with `bash scripts/install-from-source.sh`.
+# SHA256 against SHA256SUMS, and installs the single svg_grid binary plus the two default
+# style prompts (assembly and draw) into the data root `$HOME/svg_grid/style/`. It does
+# NOT install fixtures, fonts, or the agent skill: Arial / Times New Roman are proprietary,
+# and the skill lives in the repository at docs/general-figure-guide/. For fixtures and
+# fonts install from source with `bash scripts/install-from-source.sh`.
 # Pipe-safe: never reads $0 or BASH_SOURCE.
 set -euo pipefail
 
@@ -16,6 +17,8 @@ REPO="nihaoWX/svg_grid"
 BASE="https://github.com/$REPO"
 RAW="https://raw.githubusercontent.com/$REPO/main"
 ASSET="svg_grid-x86_64-linux.tar.gz"
+STYLE_ASSEMBLY_URL="$RAW/docs/plot-style-examples/style1/default-assembly.md"
+STYLE_DRAW_URL="$RAW/docs/plot-style-examples/style1/default-draw.md"
 
 tmpdir=""
 cleanup() { if [ -n "$tmpdir" ] && [ -d "$tmpdir" ]; then rm -rf -- "$tmpdir"; fi; }
@@ -25,15 +28,18 @@ usage() {
   cat <<'EOF'
 usage: install.sh [--prefix <dir>] [--version <vX.Y.Z>] [--dry-run] [--check] [--help]
 
-Install the prebuilt svg_grid binary from a GitHub release. The binary is copied into
-<prefix> (default: $HOME/.local/bin). This installer installs the binary ONLY: it does
-NOT install fixtures, fonts, or the agent skill.
+Install the prebuilt svg_grid binary from a GitHub release and the two default style
+prompts (assembly and draw) from the main branch. The binary is copied into <prefix>
+(default: $HOME/.local/bin), and the styles go to $HOME/svg_grid/style/{assembly,draw}/
+default.md. This installer installs the binary and the default styles ONLY: it does NOT
+install fixtures, fonts, or the agent skill.
 
   --prefix <dir>   where svg_grid goes (default: $HOME/.local/bin)
   --version <tag>  install a specific release (vX.Y.Z; a missing leading v is added)
-  --dry-run        print the download URL and destination; write nothing
-  --check          compare the installed binary with the latest release; exit 0 if it is
-                   installed and current, 2 if absent or not current, 1 on a hard error
+  --dry-run        print the download URLs and destinations; write and download nothing
+  --check          read-only: check the installed binary against the latest release and
+                   that both default style files exist; exit 0 if current, 2 if absent,
+                   stale or styles missing, 1 on a hard error
   -h, --help       print this text and exit 0
 
 The agent skill is not shipped in the release. It lives in the repository at
@@ -82,6 +88,47 @@ on_path() {
   return 1
 }
 
+style_problem() { # <file>: print one problem when the style frontmatter is invalid; empty when OK
+  if [ ! -e "$1" ]; then printf 'missing'; return; fi
+  if [ ! -s "$1" ]; then printf 'empty'; return; fi
+  awk '
+    function trim(v) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", v); return v }
+    { line = $0; sub(/\r$/, "", line) }
+    NR == 1 { if (line != "---") { bad = "first line must be ---"; exit } next }
+    closed { next }
+    line == "---" { closed = 1; next }
+    {
+      pos = index(line, ":")
+      if (pos == 0) { next }
+      key = trim(substr(line, 1, pos - 1)); val = trim(substr(line, pos + 1))
+      if (key == "name") { ns = 1; name = val }
+      if (key == "description") { ds = 1; desc = val }
+    }
+    END {
+      if (bad != "") { print bad; exit }
+      if (!closed) { print "frontmatter block has no closing --- line"; exit }
+      if (!ns) { print "missing name: field"; exit }
+      if (name == "") { print "empty name: field"; exit }
+      if (!ds) { print "missing description: field"; exit }
+      if (desc == "") { print "empty description: field"; exit }
+    }' "$1"
+}
+
+write_style() { # <src> <dst>: copy through a temp file in dst's directory (existing files stay intact on failure)
+  local src="$1" dst="$2" dir tmp
+  dir="$(dirname -- "$dst")"
+  mkdir -p -- "$dir" || die "cannot create the style directory $dir" "check that $HOME/svg_grid is writable"
+  tmp="$dst.tmp.$$"
+  if ! cp -f -- "$src" "$tmp"; then
+    rm -f -- "$tmp"
+    die "cannot stage the default style into $dir" "check that $dir is writable"
+  fi
+  if ! mv -f -- "$tmp" "$dst"; then
+    rm -f -- "$tmp"
+    die "cannot install the default style into $dst" "check that $dir is writable"
+  fi
+}
+
 # ── arguments ───────────────────────────────────────────────────────────────────────
 prefix=""
 prefix_given=0
@@ -120,6 +167,13 @@ prefix="$(canon "$prefix")"
 if [ -n "$version" ]; then
   case "$version" in v*) ;; *) version="v$version" ;; esac
 fi
+home_base="${HOME:-}"
+if [ -z "$home_base" ]; then home_base="${USERPROFILE:-}"; fi
+[ -n "$home_base" ] ||
+  die "HOME and USERPROFILE are not set, so the default styles cannot be installed" "export HOME=<your home directory>, then re-run install.sh"
+style_root="$(canon "$home_base/svg_grid/style")"
+style_assembly_dst="$style_root/assembly/default.md"
+style_draw_dst="$style_root/draw/default.md"
 
 # ── platform ────────────────────────────────────────────────────────────────────────
 os="$(uname -s 2>/dev/null || true)"
@@ -155,7 +209,9 @@ if [ "$dry_run" -eq 1 ]; then
   printf 'dry-run: asset      %s/%s\n' "$download_base" "$ASSET"
   printf 'dry-run: checksums  %s/SHA256SUMS\n' "$download_base"
   printf 'dry-run: binary     %s/svg_grid\n' "$prefix"
-  printf 'dry-run: note       binary only; fixtures, fonts and the skill are not installed\n'
+  printf 'dry-run: style      %s <- %s\n' "$style_assembly_dst" "$STYLE_ASSEMBLY_URL"
+  printf 'dry-run: style      %s <- %s\n' "$style_draw_dst" "$STYLE_DRAW_URL"
+  printf 'dry-run: note       binary + default styles only; fixtures, fonts and the skill are not installed\n'
   exit 0
 fi
 
@@ -163,6 +219,19 @@ fi
 if [ "$check" -eq 1 ]; then
   command -v curl >/dev/null 2>&1 ||
     die "curl not found (needed to ask GitHub for the latest release)" "install curl, then re-run: install.sh --check"
+  styles_bad=0
+  for pair in "assembly:$style_assembly_dst" "draw:$style_draw_dst"; do
+    style_kind="${pair%%:*}"
+    style_file="${pair#*:}"
+    style_issue="$(style_problem "$style_file")"
+    if [ -n "$style_issue" ]; then
+      styles_bad=1
+      printf 'styles:    default %s style %s at %s\n' "$style_kind" "$style_issue" "$style_file"
+    fi
+  done
+  if [ "$styles_bad" -eq 0 ]; then
+    printf 'styles:    default styles present (%s, %s)\n' "$style_assembly_dst" "$style_draw_dst"
+  fi
   installed_bin="$prefix/svg_grid"
   if [ ! -x "$installed_bin" ]; then
     printf 'binary: absent (%s)\n' "$installed_bin"
@@ -188,11 +257,15 @@ if [ "$check" -eq 1 ]; then
   else
     printf 'PATH:      %s is not on PATH (informational; add it with: export PATH="%s:$PATH")\n' "$prefix" "$prefix"
   fi
-  if [ "$installed_ver" = "$latest_ver" ]; then
+  if [ "$installed_ver" = "$latest_ver" ] && [ "$styles_bad" -eq 0 ]; then
     printf 'status:    up to date\n'
     exit 0
   fi
-  printf 'status:    not up to date (%s installed, %s available)\n' "$installed_ver" "$latest_ver"
+  if [ "$installed_ver" = "$latest_ver" ]; then
+    printf 'status:    binary up to date, but default styles are missing or invalid\n'
+  else
+    printf 'status:    not up to date (%s installed, %s available)\n' "$installed_ver" "$latest_ver"
+  fi
   printf 'Fix: re-run the installer: curl -fsSL %s/install.sh | bash\n' "$RAW" >&2
   exit 2
 fi
@@ -249,10 +322,35 @@ staged="$tmpdir/extract"
 [ -f "$staged/svg_grid" ] ||
   die "the archive has no svg_grid binary" "download the asset manually from $BASE/releases and inspect it"
 
+# ── download the default styles into the temp dir before anything is written ────────
+style_stage_assembly="$tmpdir/default-assembly.md"
+style_stage_draw="$tmpdir/default-draw.md"
+style_download() { # <url> <file>
+  if ! curl -fsSL "$1" > "$2"; then
+    die "style download failed: $1" "check your network connection, then re-run the installer (nothing was installed)"
+  fi
+}
+style_download "$STYLE_ASSEMBLY_URL" "$style_stage_assembly"
+style_download "$STYLE_DRAW_URL" "$style_stage_draw"
+for pair in "assembly:$style_stage_assembly:$STYLE_ASSEMBLY_URL" "draw:$style_stage_draw:$STYLE_DRAW_URL"; do
+  style_kind="${pair%%:*}"
+  rest="${pair#*:}"
+  style_file="${rest%%:*}"
+  style_url="${rest#*:}"
+  style_issue="$(style_problem "$style_file")"
+  if [ -n "$style_issue" ]; then
+    die "downloaded default $style_kind style is $style_issue ($style_url)" "check your network connection, then re-run the installer (nothing was installed)"
+  fi
+done
+
 # ── install the binary ──────────────────────────────────────────────────────────────
 mkdir -p -- "$prefix" || die "cannot create the install directory $prefix" "pass a writable --prefix, or create $prefix yourself"
 cp -f -- "$staged/svg_grid" "$prefix/svg_grid" || die "cannot copy the binary into $prefix" "check that $prefix is writable"
 chmod 0755 "$prefix/svg_grid" || die "cannot make $prefix/svg_grid executable" "check the permissions of $prefix"
+
+# ── install the default styles ──────────────────────────────────────────────────────
+write_style "$style_stage_assembly" "$style_assembly_dst"
+write_style "$style_stage_draw" "$style_draw_dst"
 
 # ── report ─────────────────────────────────────────────────────────────────────────
 installed_line="$("$prefix/svg_grid" --version)" ||
@@ -264,8 +362,9 @@ if on_path "$prefix"; then
 else
   printf 'PATH: %s is not on PATH - add it with: export PATH="%s:$PATH"\n' "$prefix" "$prefix"
 fi
-printf 'note: this installer installs the svg_grid binary only.\n'
+printf 'styles: %s and %s\n' "$style_assembly_dst" "$style_draw_dst"
+printf 'note: this installer installs the svg_grid binary and the two default styles only.\n'
 printf 'note: the agent skill is NOT in the release; it lives at docs/general-figure-guide/ in the repository.\n'
 printf 'note: see the "给 agent 的提示词" section of README.md before producing figures.\n'
 printf 'note: fixtures and fonts are NOT installed (Arial / Times New Roman are proprietary).\n'
-printf 'note: for the data and fonts, install from source: bash scripts/install-from-source.sh\n'
+printf 'note: for fixtures and fonts, install from source: bash scripts/install-from-source.sh\n'

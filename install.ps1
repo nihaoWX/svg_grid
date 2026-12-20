@@ -4,10 +4,12 @@
 #   powershell -ExecutionPolicy Bypass -File install.ps1 [-Prefix <dir>] [-Version <vX.Y.Z>]
 #
 # Downloads the fixed-name release asset (svg_grid-x86_64-windows.zip), verifies its SHA256
-# against SHA256SUMS, and installs the single svg_grid.exe. It installs the binary ONLY: no
-# fixtures, no fonts (Arial / Times New Roman are proprietary), and no agent skill (the skill
-# lives in the repository at docs/general-figure-guide/). For data and fonts install from
-# source, or follow docs/install-windows.md.
+# against SHA256SUMS, and installs the single svg_grid.exe. It also installs the two default
+# style prompts (assembly and draw) into %USERPROFILE%\svg_grid\style\ (HOME first when
+# set, like home.rs). It installs the binary and default styles ONLY: no fixtures, no fonts
+# (Arial / Times New Roman are proprietary), and no agent skill (the skill lives in the
+# repository at docs/general-figure-guide/). For fixtures and fonts install from source, or
+# follow docs/install-windows.md.
 [CmdletBinding()]
 param(
     [string]$Prefix = "",
@@ -34,16 +36,19 @@ function Show-Usage {
     @'
 usage: install.ps1 [-Prefix <dir>] [-Version <vX.Y.Z>] [-DryRun] [-Check] [-Help]
 
-Install the prebuilt svg_grid.exe from a GitHub release. The binary is copied into
-<Prefix> (default: %LOCALAPPDATA%\Programs\svg_grid) and that directory is added to the
-user PATH. This installer installs the binary ONLY: it does NOT install fixtures, fonts,
-or the agent skill.
+Install the prebuilt svg_grid.exe from a GitHub release and the two default style prompts
+(assembly and draw) from the main branch. The binary is copied into <Prefix> (default:
+%LOCALAPPDATA%\Programs\svg_grid) and that directory is added to the user PATH. The styles
+go to <home>\svg_grid\style\{assembly,draw}\default.md (<home> is $env:HOME when set,
+else %USERPROFILE%). This installer installs the binary and default styles ONLY: it does
+NOT install fixtures, fonts, or the agent skill.
 
   -Prefix <dir>   where svg_grid.exe goes (default: %LOCALAPPDATA%\Programs\svg_grid)
   -Version <tag>  install a specific release (vX.Y.Z; a missing leading v is added)
-  -DryRun         print the download URL and destination; write nothing
-  -Check          compare the installed binary with the latest release; exit 0 if it is
-                  installed and current, 2 if absent or not current, 1 on a hard error
+  -DryRun         print the download URLs and destinations; write and download nothing
+  -Check          read-only: compare the installed binary with the latest release and
+                  check that both default style files exist; exit 0 if current, 2 if
+                  absent, stale or styles missing, 1 on a hard error
   -Help           print this text and exit 0
 
 The agent skill is not shipped in the release. It lives in the repository at
@@ -56,6 +61,9 @@ if ($Help) { Show-Usage; Finish 0; return }
 $Repo = 'nihaoWX/svg_grid'
 $Asset = 'svg_grid-x86_64-windows.zip'
 $Api = "https://api.github.com/repos/$Repo/releases/latest"
+$Raw = "https://raw.githubusercontent.com/$Repo/main"
+$StyleAssemblyUrl = "$Raw/docs/plot-style-examples/style1/default-assembly.md"
+$StyleDrawUrl = "$Raw/docs/plot-style-examples/style1/default-draw.md"
 
 if ([string]::IsNullOrWhiteSpace($Prefix)) {
     $base = [Environment]::GetFolderPath('LocalApplicationData')
@@ -65,6 +73,60 @@ if ([string]::IsNullOrWhiteSpace($Prefix)) {
 $Prefix = [System.IO.Path]::GetFullPath($Prefix)
 if (-not [string]::IsNullOrWhiteSpace($Version) -and $Version -notmatch '^v') {
     $Version = "v$Version"
+}
+
+if (-not [string]::IsNullOrWhiteSpace($env:HOME)) {
+    $HomeBase = $env:HOME
+} else {
+    $HomeBase = $env:USERPROFILE
+}
+if ([string]::IsNullOrWhiteSpace($HomeBase)) {
+    Fail 'HOME and USERPROFILE are not set, so the default styles cannot be installed' 'set USERPROFILE (Windows normally sets it) or HOME, then re-run install.ps1'
+}
+$StyleRoot = Join-Path $HomeBase 'svg_grid\style'
+$StyleAssemblyDst = Join-Path $StyleRoot 'assembly\default.md'
+$StyleDrawDst = Join-Path $StyleRoot 'draw\default.md'
+
+function Get-StyleProblem([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return 'missing' }
+    $info = Get-Item -LiteralPath $Path
+    if ($info.Length -eq 0) { return 'empty' }
+    $lines = @(Get-Content -LiteralPath $Path)
+    if ($lines.Count -eq 0 -or $lines[0].TrimEnd("`r") -ne '---') { return 'invalid frontmatter (first line must be ---)' }
+    $name = $null
+    $description = $null
+    $closed = $false
+    for ($i = 1; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i].TrimEnd("`r")
+        if ($line -eq '---') { $closed = $true; break }
+        $pos = $line.IndexOf(':')
+        if ($pos -lt 0) { continue }
+        $key = $line.Substring(0, $pos).Trim()
+        $value = $line.Substring($pos + 1).Trim()
+        if ($key -eq 'name') { $name = $value }
+        if ($key -eq 'description') { $description = $value }
+    }
+    if (-not $closed) { return 'invalid frontmatter (no closing --- line)' }
+    if ([string]::IsNullOrEmpty($name)) { return 'invalid frontmatter (missing or empty name:)' }
+    if ([string]::IsNullOrEmpty($description)) { return 'invalid frontmatter (missing or empty description:)' }
+    return ''
+}
+
+function Install-StyleFile([string]$Source, [string]$Destination) {
+    $dir = Split-Path -Parent $Destination
+    try {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    } catch {
+        Fail "cannot create the style directory $dir ($($_.Exception.Message))" 'check that the data root is writable'
+    }
+    $tmp = "$Destination.tmp.$PID"
+    try {
+        Copy-Item -LiteralPath $Source -Destination $tmp -Force
+        Move-Item -LiteralPath $tmp -Destination $Destination -Force
+    } catch {
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        Fail "cannot install the default style into $Destination ($($_.Exception.Message))" 'check that the style directory is writable; existing style files are left intact'
+    }
 }
 
 if ($env:OS -ne 'Windows_NT') {
@@ -85,7 +147,9 @@ if ($DryRun) {
     Write-Host "dry-run: asset      $DownloadBase/$Asset"
     Write-Host "dry-run: checksums  $DownloadBase/SHA256SUMS"
     Write-Host "dry-run: binary     $(Join-Path $Prefix 'svg_grid.exe')"
-    Write-Host 'dry-run: note       binary only; fixtures, fonts and the skill are not installed'
+    Write-Host "dry-run: style      $StyleAssemblyDst <- $StyleAssemblyUrl"
+    Write-Host "dry-run: style      $StyleDrawDst <- $StyleDrawUrl"
+    Write-Host 'dry-run: note       binary + default styles only; fixtures, fonts and the skill are not installed'
     Finish 0
     return
 }
@@ -159,6 +223,17 @@ function Test-OnPath([string]$Dir) {
 
 # --- --check: compare the installed binary with the latest release ------------------
 if ($Check) {
+    $stylesOk = $true
+    foreach ($pair in @(@('assembly', $StyleAssemblyDst), @('draw', $StyleDrawDst))) {
+        $issue = Get-StyleProblem $pair[1]
+        if ($issue) {
+            $stylesOk = $false
+            Write-Host "styles:    default $($pair[0]) style $issue at $($pair[1])"
+        }
+    }
+    if ($stylesOk) {
+        Write-Host "styles:    default styles present ($StyleAssemblyDst, $StyleDrawDst)"
+    }
     $exe = Join-Path $Prefix 'svg_grid.exe'
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
         Write-Host "binary: absent ($exe)"
@@ -177,12 +252,16 @@ if ($Check) {
     } else {
         Write-Host "PATH:      $Prefix is not on PATH (informational; open a new terminal or add it manually)"
     }
-    if ($installed -eq $latest) {
+    if ($installed -eq $latest -and $stylesOk) {
         Write-Host 'status:    up to date'
         Finish 0
         return
     }
-    Write-Host "status:    not up to date ($installed installed, $latest available)"
+    if ($installed -eq $latest) {
+        Write-Host 'status:    binary up to date, but default styles are missing or invalid'
+    } else {
+        Write-Host "status:    not up to date ($installed installed, $latest available)"
+    }
     Write-Host 'Fix: re-run the installer: irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1 | iex' -ForegroundColor Yellow
     Finish 2
     return
@@ -230,12 +309,30 @@ try {
         Fail "the archive has no svg_grid.exe" "download the asset manually from https://github.com/$Repo/releases and inspect it"
     }
 
+    $styleStageAssembly = Join-Path $tmp 'default-assembly.md'
+    $styleStageDraw = Join-Path $tmp 'default-draw.md'
+    foreach ($pair in @(@($StyleAssemblyUrl, $styleStageAssembly), @($StyleDrawUrl, $styleStageDraw))) {
+        try {
+            Invoke-WebRequest -Uri $pair[0] -OutFile $pair[1] -UseBasicParsing
+        } catch {
+            Fail "download failed: $($pair[0]) ($($_.Exception.Message))" 'check your network connection, then re-run the installer (nothing was installed)'
+        }
+    }
+    foreach ($pair in @(@('assembly', $styleStageAssembly), @('draw', $styleStageDraw))) {
+        $issue = Get-StyleProblem $pair[1]
+        if ($issue) {
+            Fail "downloaded default $($pair[0]) style is $issue" 'check your network connection, then re-run the installer (nothing was installed)'
+        }
+    }
+
     try {
         New-Item -ItemType Directory -Path $Prefix -Force | Out-Null
         Copy-Item -LiteralPath $staged -Destination (Join-Path $Prefix 'svg_grid.exe') -Force
     } catch {
         Fail "cannot install svg_grid.exe into $Prefix ($($_.Exception.Message))" 'check that the directory is writable and that no svg_grid.exe is running'
     }
+    Install-StyleFile $styleStageAssembly $StyleAssemblyDst
+    Install-StyleFile $styleStageDraw $StyleDrawDst
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
@@ -274,9 +371,10 @@ if (-not $onPath) {
 
 Write-Host $installedLine
 Write-Host "installed: $exe"
-Write-Host 'note: this installer installs the svg_grid binary only.'
+Write-Host "styles: $StyleAssemblyDst and $StyleDrawDst"
+Write-Host 'note: this installer installs the svg_grid binary and the two default styles only.'
 Write-Host 'note: the agent skill is NOT in the release; it lives at docs/general-figure-guide/ in the repository.'
 Write-Host 'note: see the "agent prompt" section of README.md before producing figures.'
 Write-Host 'note: fixtures and fonts are NOT installed (Arial / Times New Roman are proprietary).'
-Write-Host 'note: for the data and fonts, see docs/install-windows.md.'
+Write-Host 'note: for fixtures and fonts, see docs/install-windows.md.'
 Finish 0

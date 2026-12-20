@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
 # scripts/install-from-source.sh — FOR DEVELOPERS: build svg_grid from THIS repo's source
-# and install the data (fixture corpus + font library) on this machine.
+# and install the data (fixture corpus + font library + default styles) on this machine.
 #
 # This is the developer (source) path. Two artifacts, both idempotent, no symlinks:
 #   1) the ONE binary `svg_grid` — release-built from this crate (`src/convert/` is a
 #      module of it, so `svg_grid convert …` is a subcommand, not a second executable),
 #      copied into <prefix> (default ~/.local/bin);
-#   2) the data the binary reads at runtime — the fixture corpus and the font library,
-#      synced into the data root `$HOME/svg_grid/` (the same root a `cargo run` uses).
+#   2) the data the binary reads at runtime — the fixture corpus, the font library and
+#      the two default styles, synced into the data root `$HOME/svg_grid/` (the same
+#      root a `cargo run` uses).
 # Re-run this after every change to the code. This script does NOT install the agent
 # skill: the skill is a using-side artifact at `docs/general-figure-guide/`, copied by the
 # agent into its own harness directory (see the README's "给 agent 的提示词" section).
-# For a prebuilt binary only (no data), use the network installer `bash install.sh`
-# (or `install.ps1` on Windows) instead.
+# For a prebuilt binary + default styles (no fixtures or fonts), use the network
+# installer `bash install.sh` (or `install.ps1` on Windows) instead.
 #
-#   scripts/install-from-source.sh [--prefix <dir>] [--no-fixtures] [--no-fonts]
-#              [--no-build] [--dry-run] [--check] [--help]
+#   scripts/install-from-source.sh [--prefix <dir>] [--no-fixtures] [--no-styles]
+#              [--no-fonts] [--no-build] [--dry-run] [--check] [--help]
 #
 # Output is English, one fact per line. A failure exits non-zero with one sentence plus
 # a `Fix:` line. `--dry-run` writes nothing.
@@ -29,6 +30,9 @@ main_crate="$repo_root"
 main_bin="$repo_root/target/release/svg_grid"
 fixtures_src="$repo_root/tests/fixtures"
 font_script="$repo_root/fontlib/setup.sh"
+style_src_dir="$repo_root/docs/plot-style-examples/style1"
+style_assembly_src="$style_src_dir/default-assembly.md"
+style_draw_src="$style_src_dir/default-draw.md"
 # The converter used to be a separate crate installed as its own binary; since R42 it
 # is the `src/convert/` module, so an older `svg_grid_convert` left in <prefix> would
 # shadow nothing but confuse `command -v`. It is removed once and said out loud
@@ -37,25 +41,28 @@ stale_convert="svg_grid_convert"
 
 usage() {
   cat <<'EOF'
-usage: scripts/install-from-source.sh [--prefix <dir>] [--no-fixtures] [--no-fonts]
-                   [--no-build] [--dry-run] [--check] [--help]
+usage: scripts/install-from-source.sh [--prefix <dir>] [--no-fixtures] [--no-styles]
+                   [--no-fonts] [--no-build] [--dry-run] [--check] [--help]
 
 Build svg_grid from this repo's source (release), copy that ONE binary into <prefix>, then
-sync the fixture corpus and the font library into the data root $HOME/svg_grid. The dialect
-converter is a module of svg_grid (`svg_grid convert …`), so no second executable is
-installed — an older `svg_grid_convert` left in <prefix> by a previous install is removed
-and reported. Safe to re-run: the binary is overwritten, identical fixture and font files
-are left alone. This script does NOT install the agent skill (it lives at
-docs/general-figure-guide/ in the repository and is copied by the using agent).
+sync the fixture corpus, the font library and the two default styles (assembly and draw)
+into the data root $HOME/svg_grid. The dialect converter is a module of svg_grid
+(`svg_grid convert …`), so no second executable is installed — an older `svg_grid_convert`
+left in <prefix> by a previous install is removed and reported. Safe to re-run: the binary
+is overwritten, identical fixture/style files are left alone. This script does NOT install
+the agent skill (it lives at docs/general-figure-guide/ in the repository and is copied by
+the using agent).
 
   --prefix <dir>   where the binary goes (default: $HOME/.local/bin)
   --no-fixtures    skip the fixture step (no corpus is installed; `doctor` then needs
                    --fixtures or $SVG_GRID_FIXTURES)
-  --no-fonts       skip the font step (install the binary only)
+  --no-styles      skip the default style step (no styles are copied into
+                   $HOME/svg_grid/style)
+  --no-fonts       skip the font step (leave fonts out of the data root)
   --no-build       skip the build (use the release binary already in target/release)
   --dry-run        print what would be done, write nothing
-  --check          read-only: verify the installed binary, fixtures and fonts; write
-                   nothing; exits 2 with a `fix:` line per item that is not satisfied
+  --check          read-only: verify the installed binary, fixtures, fonts and default
+                   styles; write nothing; exits 2 with a `Fix:` line per item not satisfied
   -h, --help       print this text and exit 0
 EOF
 }
@@ -107,6 +114,42 @@ font_counts() { # stdin: setup.sh output -> "copied up-to-date missing" (empty i
     tail -n 1
 }
 
+style_problem() { # <file>: print one problem line when the style frontmatter is invalid
+  if [ ! -e "$1" ]; then
+    printf 'missing'
+    return
+  fi
+  if [ ! -s "$1" ]; then
+    printf 'empty'
+    return
+  fi
+  awk '
+    function trim(value) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", value); return value }
+    { line = $0; sub(/\r$/, "", line) }
+    NR == 1 {
+      if (line != "---") { bad = "first line must be ---"; exit }
+      next
+    }
+    closed { next }
+    line == "---" { closed = 1; next }
+    {
+      pos = index(line, ":")
+      if (pos == 0) { next }
+      key = trim(substr(line, 1, pos - 1))
+      value = trim(substr(line, pos + 1))
+      if (key == "name") { name_seen = 1; name = value }
+      if (key == "description") { desc_seen = 1; desc = value }
+    }
+    END {
+      if (bad != "") { print bad; exit }
+      if (!closed) { print "frontmatter block has no closing --- line"; exit }
+      if (!name_seen) { print "missing name: field"; exit }
+      if (name == "") { print "empty name: field"; exit }
+      if (!desc_seen) { print "missing description: field"; exit }
+      if (desc == "") { print "empty description: field"; exit }
+    }' "$1"
+}
+
 on_path() { # <dir> -> success when the directory is one of $PATH's entries
   local want entry
   want="$(canon "$1")"
@@ -135,6 +178,7 @@ sha_of() {
 prefix="$HOME/.local/bin"
 do_build=1
 do_fixtures=1
+do_styles=1
 do_fonts=1
 check=0
 dry_run=0
@@ -146,6 +190,7 @@ while [ $# -gt 0 ]; do
     --prefix=*) prefix="${1#--prefix=}"; shift ;;
     --no-build) do_build=0; shift ;;
     --no-fixtures) do_fixtures=0; shift ;;
+    --no-styles) do_styles=0; shift ;;
     --no-fonts) do_fonts=0; shift ;;
     --check) check=1; shift ;;
     --dry-run) dry_run=1; shift ;;
@@ -158,6 +203,9 @@ done
 prefix="$(canon "$prefix")"
 font_root="$(canon "$HOME/svg_grid/fontlib")"
 fixtures_dst="$(canon "$HOME/svg_grid/fixtures")"
+style_root="$(canon "$HOME/svg_grid/style")"
+style_assembly_dst="$style_root/assembly/default.md"
+style_draw_dst="$style_root/draw/default.md"
 
 # ── --check: read-only verification, never builds, never writes ─────────────────────
 if [ "$check" -eq 1 ]; then
@@ -205,6 +253,25 @@ if [ "$check" -eq 1 ]; then
     fail_item "no font library at $font_root" \
       "why:  Arial and Times New Roman are needed to render figures" \
       "fix:  bash $self    (runs fontlib/setup.sh)"
+  fi
+
+  if [ "$do_styles" -eq 0 ]; then
+    printf 'note: styles    skipped (--no-styles)\n'
+  else
+    styles_bad=0
+    for pair in "assembly:$style_assembly_dst" "draw:$style_draw_dst"; do
+      style_kind="${pair%%:*}"
+      style_file="${pair#*:}"
+      style_issue="$(style_problem "$style_file")"
+      if [ -z "$style_issue" ]; then
+        continue
+      fi
+      styles_bad=1
+      fail_item "default $style_kind style at $style_file is $style_issue" \
+        "why:  svg_grid style reads $HOME/svg_grid/style/$style_kind/*.md with --- frontmatter" \
+        "fix:  bash $self    (copies the default styles from docs/plot-style-examples/style1)"
+    done
+    [ "$styles_bad" -eq 1 ] || printf 'OK: styles    %s and %s\n' "$style_assembly_dst" "$style_draw_dst"
   fi
 
   [ "$bad" -eq 0 ] || exit 2
@@ -320,7 +387,32 @@ else
   font_line="fonts: $faces faces in $font_root (copied $copied, already up-to-date $up_to_date)"
 fi
 
-# ── 5. report ────────────────────────────────────────────────────────────────────────
+# ── 5. default styles (the read-live prompts under <data root>/style) ───────────────
+styles_line=""
+if [ "$do_styles" -eq 0 ]; then
+  [ "$dry_run" -eq 0 ] || printf 'dry-run: would skip the default style step (--no-styles)\n'
+  styles_line="styles: skipped (--no-styles)"
+else
+  [ -f "$style_assembly_src" ] && [ -f "$style_draw_src" ] ||
+    die "style step: $style_src_dir/default-assembly.md or default-draw.md is missing" \
+      "restore docs/plot-style-examples/style1 (it is tracked in git)"
+  if [ "$dry_run" -eq 1 ]; then
+    printf 'dry-run: would copy %s -> %s and %s -> %s\n' \
+      "$style_assembly_src" "$style_assembly_dst" "$style_draw_src" "$style_draw_dst"
+  else
+    mkdir -p -- "$style_root/assembly" "$style_root/draw" ||
+      die "cannot create the style directory $style_root" "check that $HOME/svg_grid is writable"
+    cp -f -- "$style_assembly_src" "$style_assembly_dst" ||
+      die "style step: cannot copy $style_assembly_src into $style_assembly_dst" \
+        "check that $HOME/svg_grid/style is writable"
+    cp -f -- "$style_draw_src" "$style_draw_dst" ||
+      die "style step: cannot copy $style_draw_src into $style_draw_dst" \
+        "check that $HOME/svg_grid/style is writable"
+  fi
+  styles_line="styles: default styles in $style_root (assembly/default.md, draw/default.md)"
+fi
+
+# ── 6. report ────────────────────────────────────────────────────────────────────────
 if on_path "$prefix"; then
   path_line="PATH: $prefix is on PATH"
 else
@@ -340,4 +432,5 @@ if [ -n "$stale_line" ]; then
 fi
 printf '%s\n' "$fixtures_line"
 printf '%s\n' "$font_line"
+printf '%s\n' "$styles_line"
 printf '%s\n' "$path_line"

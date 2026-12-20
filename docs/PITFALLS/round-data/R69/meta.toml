@@ -1,0 +1,76 @@
+id = "R69"
+date = "2026-12-21"
+verdict = "修复"
+
+family = [
+  "P1（用户需求 2026-12-20）：`svg_grid style` 子命令不存在。新增 src/cli/style.rs（parse_action 49 / parse_md 123 / load_dir 248 / list 332 / view 380 / run 449）：恰好一个动作 flag `--list-assembly-style`/`--list-draw-style`/`--view-assembly-style <name>`/`--view-draw-style <name>`；运行时只从 `svg_grid::home::data_root()` 取 `<home>/svg_grid/style/{assembly,draw}`，现场读取，不写编译期路径；只认小写 `.md` 普通文件；frontmatter 首行 `---`、闭合 `---`、`name:` 与 `description:` 非空、允许冒号后空白裁剪与 CRLF，非法 UTF-8/缺失/空/非法 BOM 均不合规；`--view` 用 print! 全量逐字节输出（含 frontmatter、不加换行）；`--list` 每行 `name — description` 按 name 稳定排序、不输出正文；不合规 md 在 stderr 点名文件+问题+`Fix:`，该次 rc=2 但 stdout 仍列合规项；空/缺目录 `--list` stdout 空 rc=0；未知 view name rc=2 点名请求名与可用 name；坏 usage rc=2 提示 `--help`；HOME/USERPROFILE 缺失/相对或 style 目录不可读 rc=3 且不 panic、不落到相对路径。",
+  "P1：CLI 接入：src/cli.rs:22 mod style、:120 分派 `Invocation::Style(rest) => return style::run(&rest)`；src/cli/parse.rs:77 `Invocation::Style(Vec<String>)`、:195 `style` 分支（保持 ≤20000 B：19991→19897 B）；src/cli/help.rs:23-24 用法、:148-175 style 段、:181-185 退出码补齐。新增单测 src/cli/style/tests.rs（11 条，注入 temp root 不依赖环境）与 selftest tests/selftest/style/mod.rs（7 条，设置 HOME 走真实二进制）；tests/selftest/main.rs:29 mod style。测试总数 822 → 840 = 507 lib + 73 main + 260 selftest。",
+  "P1：源码安装器 scripts/install-from-source.sh 未同步默认风格：新增 style_src_dir:33、style_problem():117-151（shell/awk 纯读校验 frontmatter）、do_styles:181、--no-styles:193、--check 风格块:258-275（缺失/为空/非法 frontmatter 时 rc=2，输出 FAIL 行+fix 行）、同步步骤:390-413（mkdir -p、cp -f 覆盖、幂等、dry-run 只打印计划、--no-styles 跳过并输出 `styles: skipped (--no-styles)`）、报告:435。",
+  "P1：网络安装器 install.sh 与 install.ps1 未装默认风格：install.sh:20-21 raw main URL 常量、:91-115 style_problem、:117-130 write_style（temp 再 mv，失败不破坏已有文件）、:170-176 HOME→USERPROFILE 数据根、:207-216 dry-run 零下载零写、:222-234 --check 只读校验（缺失/不合规 rc=2 点名文件）、:325-344 先下载并校验两个风格到临时目录（失败带 Fix: 且 nothing was installed）、:352-353 写入、:365-370 文案（binary + two default styles only，不装 skill/fixtures/fonts）；install.ps1:65-66 raw URL、:78-88 数据根（HOME 优先，否则 USERPROFILE）、:90-113 Get-StyleProblem、:115-130 Install-StyleFile（temp+PID 再 Move-Item）、:150-152 dry-run 计划、:225-236 --check 风格校验、:312-326 下载+校验（失败不动已有文件）、:334-335 安装、:374-376 文案。更新 README.md、docs/install-windows.md 的相关表述。",
+  "P1：测试补强：tests/test-install.sh（58 checks rc=0：fake repo 复制两份默认风格、--help/--no-styles、--check 缺失/非法/空 description 均 rc=2、dry-run 计划、安装后逐字节一致、--no-styles 不建目录、重跑覆盖被改文件、无 skill）；tests/test-install-release.sh（77 checks rc=0：raw main 两 URL、字节一致、失败/坏 frontmatter 下载保留已有 style 与 prefix、dry-run 零 curl、--check 缺失/不合规 rc=2、--help 文案、install.ps1 静态守卫）。新增证据 docs/PITFALLS/round-data/R69/test.py（62 checks，A/B/C/D/T；修前二进制/脚本 fail-closed 变红，缺 SVG_GRID_BIN rc=2）。",
+  "P1：契约与文档：ARCHITECTURE/cli.md 新增 §style（39 起：数据根布局、frontmatter 规则、四个动作、输出、rc 0/2/3、--view 逐字节、空/缺目录行为）；ARCHITECTURE/install.md 更新两条路径安装内容、默认风格来源、--no-styles/--check；未改只读文件（PROGRESS.md/ARCHITECTURE.md/INSTRUCTIONS.md/docs/nh-figure/docs/plot-style-examples）。",
+  "P1：旧证据计数更新：R19 BASELINE 822→840（:51）、COUNTS 507/73/260（:72-73）、注释 :70-71；R57 :6/:192/:200 → 840/260；R64b :42-43 → 507/73/260；R67 :408-409 → PASS 840；四轮均 rc=0（R57/R67 实跑；R19 递归未重跑、按精确计数更新）。",
+]
+
+closures = [
+  { finding = "R69-F1", tier = "代码" },
+  { finding = "R69-F2", tier = "代码" },
+  { finding = "R69-F3", tier = "代码" },
+  { finding = "R69-F4", tier = "代码" },
+  { finding = "R69-F5", tier = "检查" },
+  { finding = "R69-F6", tier = "文档" },
+  { finding = "R69-F7", tier = "检查" },
+]
+
+run_before = [
+  "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R13", "R14",
+  "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25",
+  "R26", "R28", "R29", "R30", "R31", "R32", "R33", "R34", "R35", "R36", "R37",
+  "R38", "R39", "R40", "R41", "R42", "R43", "R44", "R45", "R46", "R47", "R48",
+  "R49", "R50", "R51", "R52", "R53", "R54", "R55", "R56", "R57", "R58", "R59",
+  "R60", "R61", "R62", "R62b", "R63", "R64", "R64b", "R65", "R66", "R66b", "R67",
+  "R68",
+]
+
+touched = [
+  { round = "R19", why = "BASELINE 822→840，COUNTS 507/73/260，注释补 R69 11+7 条" },
+  { round = "R57", why = "测试总数快照 822→840（507+73+260），selftest 253→260" },
+  { round = "R64b", why = "基线快照 507/62/253 → 507/73/260" },
+  { round = "R67", why = "D 族 gate 期望 `PASS 840 #[test]`" },
+]
+
+note = """
+为什么认定同类：用户 2026-12-20 需求把 `style` 子命令与两条安装器同步默认风格作为同一轮交付：
+运行时现场读数据根的 `style/{assembly,draw}/*.md` 是用户侧唯一入口，而安装器负责把仓库里
+`docs/plot-style-examples/style1/default-{assembly,draw}.md` 放进数据根。CLI 与源码安装/网络安装
+三处必须按同一 frontmatter 契约（首行 ---、闭合 ---、name/description 非空、UTF-8、仅小写 .md）。
+设计选择：CLI 的 style 逻辑全部放进 src/cli/style.rs，纯函数接受 root 便于单测；parse.rs 只保留
+最小委托分支并保持 ≤20000 B（19991→19897）；--view 用 print! 逐字节输出不追加换行；
+--list 遇不合规 md 仍输出合规项但 rc=2（fail-closed）；HOME/USERPROFILE 缺失/相对按配置错误 rc=3
+且不落到相对路径（避免在 cwd 建 svg_grid）。安装器都先下/复制到临时再落盘，失败保留已有文件；
+--dry-run 零下载零写；--check 只读校验两文件存在、非空、frontmatter 合规。
+证据：R69/test.py 62 checks（A style CLI；B 源码安装器；C 网络安装器 + install.ps1 静态契约；
+D 默认风格文件与文档；T 修前有牙）。修前二进制 /tmp/r69_before_bin 及修前两个安装脚本：45+/17/19
+failed rc=1（style 子命令 unknown subcommand；--help 无 --no-styles；安装器不写 styles）。
+缺 SVG_GRID_BIN rc=2。变异 4 条实跑全红（见报告 §6）。
+旧证据：run_old_evidence.sh 本轮 29/68 绿；base 64792e2 同口径 25/67 绿，红集相同（R10/R11/R48
+在 base 为不稳定红、worktree 绿）。预存红（base 同样红）：R8/R9（traced.rs 49915 B、02a 21568 B
+>20000）、R3/R13/R14/R16/R17/R18/R20/R21/R24/R26（嵌套 R8/R9/R15 链）、R15（install.sh --help 不再含
+--no-fixtures/--no-fonts/--no-build 旧断言）、R22（旧期望 install.sh 装 skill）、R23（旧期望无 install.ps1）、
+R36（缺 /tmp/d5c_eval/panel.svg）、R37/R39/R42/R43/R47/R50-R56/R58-R62/R64-R66（历史 pin 缺失/
+渲染器漂移/旧安装器引用）。R57、R67 单独实跑 rc=0；其余绿轮 R4-R7/R10/R11/R25/R28-R35/R38/R40/
+R41/R44-R46/R48/R49/R53/R63/R68。
+旧证据 harness 会改 docs/PITFALLS/round-data/R49/shim/ran.txt，本轮已 git checkout 还原，未提交。
+报告：docs/PITFALLS/blocker-svg_grid-style-subcommand.md（commit1）；账本 record R69
+--code-before 64792e2 --code-after commit1，GitHub issue #8；commit2 `git rm` 报告。
+需 lead 改的只读文档：ARCHITECTURE.md:69/81（styles 进数据根、install.sh/ps1 改为二进制+默认风格）、
+PROGRESS.md:4/23/33/74/117（R69 状态与 install 待加 styles 的旧句）。
+"""
+
+how_to_run = """
+cd <repo> && python3 docs/PITFALLS/round-data/R69/test.py                          # rc=0 全过（62 checks；A/B/C/D/T）
+SVG_GRID_PIN_BIN=/tmp/r69_before_bin python3 docs/PITFALLS/round-data/R69/test.py  # 有牙：17 failed rc=1
+SVG_GRID_PIN_BIN=/tmp/r69_before_bin SVG_GRID_INSTALL_FROM_SOURCE=/tmp/r69_before_install-from-source.sh \
+  SVG_GRID_INSTALL_SH=/tmp/r69_before_install.sh python3 docs/PITFALLS/round-data/R69/test.py
+SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R69/test.py                    # 缺二进制 rc=2
+"""

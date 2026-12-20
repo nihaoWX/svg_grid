@@ -2,8 +2,8 @@
 //!
 //! `main.rs` only calls [`main`]. The help text lives in [`help`], the parser in
 //! [`parse`] (pure, unit-tested), the execution in [`execute`] (`plot-grid`), in
-//! [`doctor`] (the corpus self-check) and in [`convert`] (the thin shell over the
-//! [`svg_grid::convert`] module).
+//! [`doctor`] (the corpus self-check), in [`convert`] (the thin shell over the
+//! [`svg_grid::convert`] module) and in [`style`] (the style prompt browser).
 //!
 //! Errors are typed, not flattened: [`CliError::Usage`] is "you typed it wrong"
 //! (exit 2), [`CliError::Config`] is "something is not installed where it is
@@ -19,6 +19,7 @@ mod doctor;
 mod execute;
 mod help;
 mod parse;
+mod style;
 #[cfg(test)]
 mod tests;
 
@@ -116,6 +117,7 @@ fn run(args: Vec<String>) -> ExitCode {
         // The subcommand is a thin shell: the converter module prints its own
         // messages and returns its own exit code, so nothing is re-formatted here.
         Invocation::Convert(rest) => return convert::run(rest),
+        Invocation::Style(rest) => return style::run(&rest),
     };
 
     match result {
