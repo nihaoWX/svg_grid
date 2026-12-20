@@ -69,7 +69,11 @@ pub struct PlotGridSpec {
     pub ncol: Option<usize>,
     pub rel_widths: Vec<f32>,
     pub rel_heights: Vec<f32>,
+    /// Outer margins as canvas-axis fractions (0.012 = 1.2 %); see [`Margins`].
     pub margin: Margins,
+    /// Absolute top band (canvas units) reserved for the automatic panel-letter
+    /// placement when no explicit margin was given; `None` = pure percentage.
+    pub auto_label_top: Option<f32>,
     pub gap: f32,
     pub align: AlignMode,
     pub labels: Option<LabelSpec>,
@@ -183,6 +187,7 @@ pub fn plot_grid_with_diagnostics_and_traced(
             rel_widths: spec.rel_widths.clone(),
             rel_heights: spec.rel_heights.clone(),
             margin: spec.margin,
+            auto_label_top: spec.auto_label_top,
             gap: spec.gap,
             normalize: spec.normalize.clone(),
         },

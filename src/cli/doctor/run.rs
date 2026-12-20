@@ -7,7 +7,7 @@
 //! <converter, in process>  <fixture.svg> -> <work>/tagged.svg
 //! svg_grid plot-grid --input <work>/tagged.svg --output <work>/fig.svg \
 //!           --output-png <work>/fig.png --png-dpi 300 \
-//!           --width <natural width + 2*margin> --height <natural height + 2*margin>
+//!           --width <natural width> --height <natural height> --plot-margin 0
 //! ```
 //!
 //! The first stage is a **library call**, not a subprocess: the converter is linked
@@ -17,11 +17,11 @@
 //! buffer instead of the terminal, so W7/W9 are judged on exactly what a user would
 //! have seen on stderr.
 //!
-//! `--plot-margin` is deliberately **not** passed: with the canvas grown by the
-//! default margin on both sides, each cell is exactly the panel's natural size
-//! (`sx = sy = 1`), so no fixture trips W1 merely because `doctor` resized it. A
-//! fixture that really is rescaled by the layout still prints its W1, and is
-//! counted — not failed.
+//! `--plot-margin 0` is passed explicitly (R70): the margin is a canvas percentage
+//! now, and composing each fixture at exactly its natural size with a zero margin
+//! keeps each cell exactly the panel's natural size (`sx = sy = 1`), so no fixture
+//! trips W1 merely because `doctor` resized it. A fixture that really is rescaled
+//! by the layout still prints its W1, and is counted — not failed.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,8 +33,8 @@ use std::time::Instant;
 use svg_grid::classify;
 
 use super::fixtures::Fixture;
+use super::ink;
 use super::natural;
-use super::{ink, DEFAULT_MARGIN};
 
 /// One run's fixed pieces: which binary, and where the intermediates go.
 pub(crate) struct Context {
@@ -239,11 +239,8 @@ pub(crate) fn run_one(context: &Context, fixture: &Fixture) -> Outcome {
         return finish(outcome, started);
     }
 
-    // Stage 2: compose + rasterise at the fixture's own size.
-    let (width, height) = (
-        size.width + 2.0 * DEFAULT_MARGIN,
-        size.height + 2.0 * DEFAULT_MARGIN,
-    );
+    // Stage 2: compose + rasterise at the fixture's own size with a zero margin.
+    let (width, height) = (size.width, size.height);
     let plot_stderr = match run_stage(
         &context.svg_grid,
         &[
@@ -260,6 +257,8 @@ pub(crate) fn run_one(context: &Context, fixture: &Fixture) -> Outcome {
             &number(width),
             "--height",
             &number(height),
+            "--plot-margin",
+            "0",
             // Doctor *judges* W7/W9, so it opts into the diagnostics the CLI
             // withholds by default; otherwise a run that should fail its check
             // would look clean (the user-facing default stays silent).

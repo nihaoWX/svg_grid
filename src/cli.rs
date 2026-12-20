@@ -14,10 +14,13 @@
 use std::fmt;
 use std::process::ExitCode;
 
+mod args_helpers;
 mod convert;
 mod doctor;
 mod execute;
 mod help;
+#[cfg(test)]
+mod margin_tests;
 mod parse;
 mod style;
 #[cfg(test)]

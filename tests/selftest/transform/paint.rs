@@ -52,6 +52,7 @@ fn compose(name: &str, panel: (u32, u32), cell: (f32, f32), body: &str) -> Strin
         rel_heights: vec![],
         gap: 0.0,
         margin: Margins::zero(),
+        auto_label_top: None,
         align: AlignMode::Panels,
         labels: None,
         normalize: None,

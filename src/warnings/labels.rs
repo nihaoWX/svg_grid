@@ -47,11 +47,13 @@ pub fn describe_moved_label(label: &str, index: usize, from: f32, to: f32) -> Op
         return None;
     }
     let head = format!("panel letter {label:?} (cell {index}) was moved inside the canvas: ");
-    let body = format!(
-        "baseline {from:.3} is above it, clamped to {to:.3}. \
-         Fix: omit --plot-margin to reserve the label band, or enlarge its top."
+    let base = format!("baseline {from:.3} is above it, clamped to {to:.3}.");
+    let long = format!(
+        "{head}{base} Fix: omit --plot-margin (default 1.2%) to reserve the band, or enlarge top %."
     );
-    Some(fit(&[format!("{head}{body}")]))
+    let short =
+        format!("{head}{base} Fix: omit --plot-margin to reserve the label band, or raise top %.");
+    Some(fit(&[long, short]))
 }
 
 /// Warn when the number of explicit `--labels` entries does not match the number
@@ -127,8 +129,8 @@ pub fn describe_clipped_label(
     }
     let head = format!("panel letter {label:?} (cell {index}) may be clipped by the canvas: ");
     let tails = [
-        " Fix: enlarge --plot-margin (top >= label size), or omit it so the band is reserved.",
-        " Fix: enlarge --plot-margin (top >= label size), or omit it.",
+        " Fix: enlarge --plot-margin top (percent of height), or omit it so the band is reserved.",
+        " Fix: enlarge --plot-margin top, or omit it.",
     ];
     let caged = format!(
         "{head}ink x=[{:.3}, {:.3}] y=[{:.3}, {:.3}] vs canvas {canvas_width} x {canvas_height}.",
@@ -138,11 +140,12 @@ pub fn describe_clipped_label(
         ink.y + ink.height,
     );
     let plain = format!("{head}its ink leaves the {canvas_width} x {canvas_height} canvas.");
+    // Long-form fix only fits the plain body within MAX_LINE; the caged body
+    // keeps the short fix so a single warning line never exceeds 200 chars.
     let mut variants = Vec::new();
-    for body in [&caged, &plain] {
-        for tail in &tails {
-            variants.push(format!("{body}{tail}"));
-        }
+    variants.push(format!("{caged}{}", tails[1]));
+    for tail in &tails {
+        variants.push(format!("{plain}{tail}"));
     }
     Some(fit(&variants))
 }

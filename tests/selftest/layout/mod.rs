@@ -137,6 +137,7 @@ fn plot_grid_derives_canvas_height_without_explicit_height() {
         rel_heights: vec![],
         gap: 20.0,
         margin: Margins::zero(),
+        auto_label_top: None,
         align: AlignMode::Panels,
         labels: None,
         normalize: None,
@@ -245,6 +246,7 @@ fn plan_grid_keeps_a_short_last_row_at_the_full_grid_cell_size() {
         rel_widths: vec![],
         rel_heights: vec![],
         margin: Margins::zero(),
+        auto_label_top: None,
         gap: 0.0,
         normalize: None,
     })
@@ -300,6 +302,7 @@ fn default_grid_is_near_square_and_the_plan_matches_the_run() {
         rel_widths: vec![],
         rel_heights: vec![],
         margin: Margins::zero(),
+        auto_label_top: None,
         gap: 0.0,
         normalize: None,
     })
@@ -326,6 +329,7 @@ fn default_grid_is_near_square_and_the_plan_matches_the_run() {
         rel_heights: vec![],
         gap: 0.0,
         margin: Margins::zero(),
+        auto_label_top: None,
         align: AlignMode::Panels,
         labels: None,
         normalize: None,
@@ -387,6 +391,7 @@ fn explicit_null_counts_as_a_slot_in_the_default_grid() {
         rel_widths: vec![],
         rel_heights: vec![],
         margin: Margins::zero(),
+        auto_label_top: None,
         gap: 0.0,
         normalize: None,
     })

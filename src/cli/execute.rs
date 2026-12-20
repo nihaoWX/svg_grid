@@ -60,12 +60,13 @@ pub(crate) fn run(args: PlotGridArgs) -> Result<(), CliError> {
     });
 
     // Reserve the letter band automatically, unless the caller pinned --plot-margin
-    // (in which case it is respected, and a too-small one only warns).
-    let mut plot_margin = args.plot_margin;
-    if !args.plot_margin_given && wants_letters {
-        let band = auto_label_top_band(label_size.resolve(args.width), &args.label_vjust);
-        plot_margin.top = plot_margin.top.max(band);
-    }
+    // (in which case it is respected, and a too-small one only warns). Under the
+    // percent rule (R70) the band is absolute canvas units while the margin is a
+    // fraction of the resolved height, so the band is passed to the layout, which
+    // resolves top = max(percent_top × H, band) and re-solves H when needed.
+    let plot_margin = args.plot_margin;
+    let auto_label_top = (!args.plot_margin_given && wants_letters)
+        .then(|| auto_label_top_band(label_size.resolve(args.width), &args.label_vjust));
 
     // The geometry of this call, resolved once. `--plan` reports it and the real run
     // composes from the very same values (`ARCHITECTURE/layout.md` §格子尺寸由工具算).
@@ -78,6 +79,7 @@ pub(crate) fn run(args: PlotGridArgs) -> Result<(), CliError> {
         rel_widths: args.rel_widths.clone(),
         rel_heights: args.rel_heights.clone(),
         margin: plot_margin,
+        auto_label_top,
         gap: args.gap,
         normalize: args.normalize.clone(),
     };
@@ -140,6 +142,7 @@ pub(crate) fn run(args: PlotGridArgs) -> Result<(), CliError> {
             rel_widths: request.rel_widths,
             rel_heights: request.rel_heights,
             margin: request.margin,
+            auto_label_top: request.auto_label_top,
             gap: request.gap,
             align: AlignMode::Panels,
             labels: label_spec,

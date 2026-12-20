@@ -36,6 +36,7 @@ fn plot_grid_adds_auto_labels() {
         rel_heights: vec![],
         gap: 20.0,
         margin: Margins::zero(),
+        auto_label_top: None,
         align: AlignMode::Panels,
         labels: Some(LabelSpec {
             labels: auto_labels(2, true),
@@ -92,9 +93,11 @@ fn auto_label_size_and_position_default_outside_the_panel() {
         rel_heights: vec![],
         gap: 0.0,
         margin: Margins {
-            top: 40.0,
+            // 40 px of a 800-high canvas = 5 % at R70's percent semantics.
+            top: 40.0 / 800.0,
             ..Margins::zero()
         },
+        auto_label_top: None,
         align: AlignMode::Panels,
         labels: Some(LabelSpec {
             labels: vec!["A".to_string()],

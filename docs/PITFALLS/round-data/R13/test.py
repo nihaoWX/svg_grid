@@ -103,14 +103,15 @@ def main():
         check(p.returncode == 0, "空库 纯矢量且不画字母 ⇒ 不拦（字体只在读者端解析）",
               f"rc={p.returncode} stderr={p.stderr[:300]}")
 
-        # 干净路径：画布宽 = 面板宽 + 2×margin（24）⇒ 格子恰好 200、sx=sy=1 ⇒ stderr 必须 0 字节
+        # 干净路径：R70 起 margin 为画布百分比；9.677419354839% of 248 = 24 px（原绝对 24）
+        # ⇒ 画布宽 = 面板宽 + 2×24 = 248，格子恰好 200、sx=sy=1 ⇒ stderr 必须 0 字节
         p = run(["--input", str(panel), "--output", str(tmp / "ok.svg"), "--output-png", str(tmp / "ok.png"),
-                 "--width", "248", "--plot-margin", "24", "--png-dpi", "300"])
+                 "--width", "248", "--plot-margin", "9.677419354839", "--png-dpi", "300"])
         check(p.returncode == 0 and p.stderr == "",
               "干净路径（不画字母）stderr 0 字节",
               f"rc={p.returncode} stderr={p.stderr[:400]!r}")
         p = run(["--input", str(panel), "--output", str(tmp / "ok2.svg"), "--output-png", str(tmp / "ok2.png"),
-                 "--labels", "A", "--width", "248", "--plot-margin", "24", "--png-dpi", "300"])
+                 "--labels", "A", "--width", "248", "--plot-margin", "9.677419354839", "--png-dpi", "300"])
         check(p.returncode == 0 and p.stderr == "",
               "干净路径（画字母、默认族在库里）stderr 0 字节：不许有字体告警，也不许有裁切告警",
               f"rc={p.returncode} stderr={p.stderr[:400]!r}")

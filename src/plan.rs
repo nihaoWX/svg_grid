@@ -50,7 +50,12 @@ pub struct GridRequest {
     pub ncol: Option<usize>,
     pub rel_widths: Vec<f32>,
     pub rel_heights: Vec<f32>,
+    /// Outer margins as canvas-axis fractions; see [`Margins`].
     pub margin: Margins,
+    /// Absolute top band reserved for the automatic panel-letter placement
+    /// (`--labels` without an explicit `--plot-margin`), in canvas units. The
+    /// resolved top margin is `max(margin.top × height, band)`.
+    pub auto_label_top: Option<f32>,
     pub gap: f32,
     pub normalize: Option<InputNormalize>,
 }
@@ -217,6 +222,7 @@ pub(crate) fn prepare(
         width: request.width,
         height: request.height,
         margin: request.margin,
+        auto_label_top: request.auto_label_top,
         gap: request.gap,
         rel_widths: &request.rel_widths,
         rel_heights: &request.rel_heights,

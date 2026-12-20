@@ -91,6 +91,24 @@ svg_grid --version                          # 版本，stdout，退出 0
   只把 high 置信度当默认必要信息；medium 只进 `--verbose` 的逐候选详情。`--report-traced` 是 `convert`
   子命令上的诊断报告，保留不变。
 
+## `--plot-margin`：画布百分比（R70）
+
+`--plot-margin` 的数值是**画布长宽的百分比**（不是绝对 pt）：左右边 = `W × p/100`，上下边 = `H × p/100`；
+默认四边各 `1.2`（1.2 %）。给 1 个值 = 四边同百分比；给 4 个值 = `top,right,bottom,left`，各按对应轴百分比；
+`0` 为 0；带 `%` 后缀是用法错（点名 flag 与值），退出 2。percent 值按 `Margins::percent` 转成比例存进
+`svg_grid::Margins`（`0.012` = 1.2 %，无绝对 pt 兼容窗）。
+
+- **累积**天然成立：上一次组图留下的边距已是输入图的一部分，本次在最终画布上再按百分比加。
+- **裸 flag**（`--plot-margin` 后无值或紧跟另一个 flag）按默认（同省略）处理：不报 missing value，且仍算
+  **未显式给**，所以 `--labels` 的自动字母带照常预留。
+- **省略 `--height`**：画布高联立求解 `H = top%·H + bottom%·H + row_gaps + 自然行高和` ⇒
+  `H = (row_gaps + Σ行自然高)/(1 − top% − bottom%)`；自动字母带时 `top_abs = max(1.2%·H, 字母带)` 与 `H` 联立。
+  显式 `--height` 直接用给定 H 算上下百分比。宽度方向 `available_w = W×(1 − left% − right%) − gap·(cols−1)`。
+- **fail-closed**：四值必须有限且 ≥ 0；`left+right ≥ 100%`、`top+bottom ≥ 100%` 或剩余可用宽/高 ≤ 0 ⇒
+  `InvalidInput`（退 2，英文一句，点名 `--plot-margin` 与百分比值）。
+- **doctor** 传 `--plot-margin 0` 且画布 = 面板自然尺寸，保持每格 `s = 1`；固定 24 的旧假设随百分比语义失效。
+- **--plan** 与真跑共用同一处 `compute_grid`，`canvas`/`cell` 与真实输出一致（不含新 plan 行）。
+
 ## `--plan`：只报布局，零写入（R26）
 
 调用方不再手算「每格多大」：给**与真跑完全相同**的输入/布局参数（`--input/--ncol/--nrow/--rel-*/

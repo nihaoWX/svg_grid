@@ -198,8 +198,11 @@ def main():
         ("W4b 字母重复", plot(tmp, "w4b", [p1, p2, p3], ["--width", "300", "--ncol", "3",
                                                      "--plot-margin", "0", "--labels", "A,A,B"]),
          4, ["W4b", "W5"]),
+        # R70: margin 是画布百分比 —— 四值 top,right,bottom,left 取 2,2,5,2 给
+        # 上下 1.6/4 px、左右 2 px ⇒ 格子 96×74.4，既有缩放(W1)又有拉伸(W2)，
+        # top=1.6 px 仍远小于字号 ⇒ W5；不再用旧的绝对 2。
         ("W5 字母会被裁", plot(tmp, "w5", [p1], ["--width", "100", "--height", "80", "--ncol", "1",
-                                             "--plot-margin", "2", "--labels", "A"]),
+                                             "--plot-margin", "2,2,5,2", "--labels", "A"]),
          3, ["W1", "W2", "W5"]),
         ("W6 内容越出画布", plot(tmp, "w6", [body_panel(tmp, "w6",
           '<g data-scale="position"><text x="-1.7" y="40" font-size="10">A</text></g>')], base),

@@ -75,7 +75,7 @@ pub(crate) fn parse_action(rest: &[String]) -> Result<Action, CliError> {
             action = Some(Action::List(kind));
             index += 1;
         } else {
-            let value = super::parse::take_value(rest, index, raw)?;
+            let value = super::args_helpers::take_value(rest, index, raw)?;
             if value.is_empty() {
                 return Err(CliError::usage(format!("empty value for {raw}")));
             }

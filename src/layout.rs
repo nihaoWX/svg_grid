@@ -10,13 +10,27 @@ pub struct GridLayout {
     pub height: f32,
 }
 
+/// Outer margins around the grid, as **fractions of the canvas axis** (R70).
+///
+/// `left`/`right` are fractions of the resolved canvas width `W`; `top`/`bottom`
+/// are fractions of the resolved canvas height `H`: `0.012` means 1.2 %, i.e.
+/// `0.012 × W` on the left and right and `0.012 × H` on the top and bottom.
+/// This used to be absolute canvas units (pt); there is no compatibility window
+/// for the old unit — callers convert to a fraction with [`Margins::percent`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Margins {
+    /// Fraction of the canvas **height** (`0.012` = 1.2 %).
     pub top: f32,
+    /// Fraction of the canvas **width** (`0.012` = 1.2 %).
     pub right: f32,
+    /// Fraction of the canvas **height** (`0.012` = 1.2 %).
     pub bottom: f32,
+    /// Fraction of the canvas **width** (`0.012` = 1.2 %).
     pub left: f32,
 }
+
+/// The default `--plot-margin`, in percent of the canvas axis on every side.
+pub const DEFAULT_MARGIN_PERCENT: f32 = 1.2;
 
 impl Margins {
     pub fn zero() -> Self {
@@ -28,6 +42,7 @@ impl Margins {
         }
     }
 
+    /// Four sides sharing one fraction of their axis (`uniform(0.012)` = 1.2 %).
     pub fn uniform(value: f32) -> Self {
         Self {
             top: value,
@@ -35,6 +50,16 @@ impl Margins {
             bottom: value,
             left: value,
         }
+    }
+
+    /// Four sides given in **percent** of their axis (`percent(1.2)` = 1.2 %).
+    pub fn percent(percent: f32) -> Self {
+        Self::uniform(percent / 100.0)
+    }
+
+    /// The tool's default margin: 1.2 % on every side.
+    pub fn default_percent() -> Self {
+        Self::percent(DEFAULT_MARGIN_PERCENT)
     }
 }
 
@@ -47,7 +72,14 @@ pub struct GridSpec<'a> {
     /// the rows' natural heights plus the margins and row gaps), which then *is*
     /// the output canvas height.
     pub height: Option<f32>,
+    /// Outer margins as fractions of the canvas width (left/right) or height
+    /// (top/bottom); see [`Margins`].
     pub margin: Margins,
+    /// Absolute top band (canvas units) that the top margin must leave free when
+    /// the caller reserves the automatic panel-letter band (`--labels` without an
+    /// explicit `--plot-margin`). The resolved top margin is then
+    /// `max(margin.top × H, band)`. `None` = pure percentage rule.
+    pub auto_label_top: Option<f32>,
     pub gap: f32,
     pub rel_widths: &'a [f32],
     pub rel_heights: &'a [f32],
@@ -132,14 +164,30 @@ pub fn compute_grid(spec: GridSpec<'_>) -> Result<GridLayout> {
             "plot margins must be non-negative".to_string(),
         ));
     }
-    let available_w = spec.width
-        - spec.margin.left
-        - spec.margin.right
-        - spec.gap * cols.saturating_sub(1) as f32;
-    if available_w <= 0.0 {
+    if !spec.margin.top.is_finite()
+        || !spec.margin.right.is_finite()
+        || !spec.margin.bottom.is_finite()
+        || !spec.margin.left.is_finite()
+    {
         return Err(SvgGridError::InvalidInput(
-            "gap and plot margins leave no drawable grid area".to_string(),
+            "plot margins must be finite".to_string(),
         ));
+    }
+    if spec.margin.left + spec.margin.right >= 1.0 {
+        return Err(SvgGridError::InvalidInput(format!(
+            "--plot-margin left + right = {:.4}% of the canvas width leaves no drawable grid area",
+            (spec.margin.left + spec.margin.right) * 100.0
+        )));
+    }
+    let horizontal_gaps = spec.gap * cols.saturating_sub(1) as f32;
+    let left_abs = spec.margin.left * spec.width;
+    let available_w = spec.width * (1.0 - spec.margin.left - spec.margin.right) - horizontal_gaps;
+    if available_w <= 0.0 {
+        return Err(SvgGridError::InvalidInput(format!(
+            "--gap {gap} and --plot-margin left + right = {:.4}% leave no drawable grid area",
+            (spec.margin.left + spec.margin.right) * 100.0,
+            gap = spec.gap
+        )));
     }
     // Natural column width ∝ the canvas aspect of the column's first real panel
     // (a column of spacers falls back to a unit 1:1 blank).
@@ -182,22 +230,46 @@ pub fn compute_grid(spec: GridSpec<'_>) -> Result<GridLayout> {
     }
 
     let row_gaps = spec.gap * rows.saturating_sub(1) as f32;
-    // Resolve the canvas height first. Explicit → fill the given canvas; omitted
-    // → the row stack's natural height, which becomes the output canvas height.
+    // Resolve the canvas height. Percent margins depend on the *resolved* height,
+    // so an omitted height solves `H = top·H + bottom·H + row_gaps + Σh`
+    // (`H = (row_gaps + Σh) / (1 − top − bottom)`) instead of adding a constant.
+    // With an explicit height the percentages apply to that given H directly.
     // Either way the rows may only occupy the space left by the margins and gaps.
+    if spec.margin.top + spec.margin.bottom >= 1.0 {
+        return Err(SvgGridError::InvalidInput(format!(
+            "--plot-margin top + bottom = {:.4}% of the canvas height leaves no drawable grid area",
+            (spec.margin.top + spec.margin.bottom) * 100.0
+        )));
+    }
+    let row_span = row_gaps + sum_h;
     let total_height = match spec.height {
         Some(height) => height,
-        None => spec.margin.top + spec.margin.bottom + row_gaps + sum_h,
+        None => {
+            let percent_h = row_span / (1.0 - spec.margin.top - spec.margin.bottom);
+            match spec.auto_label_top {
+                Some(band) if spec.margin.top * percent_h < band => {
+                    (row_span + band) / (1.0 - spec.margin.bottom)
+                }
+                _ => percent_h,
+            }
+        }
     };
-    let available_h = total_height - spec.margin.top - spec.margin.bottom - row_gaps;
+    let percent_top = spec.margin.top * total_height;
+    let top_abs = match spec.auto_label_top {
+        Some(band) => percent_top.max(band),
+        None => percent_top,
+    };
+    let bottom_abs = spec.margin.bottom * total_height;
+    let available_h = total_height - top_abs - bottom_abs - row_gaps;
     if available_h <= 0.0 {
-        return Err(SvgGridError::InvalidInput(
-            "gap and plot margins leave no drawable grid area".to_string(),
-        ));
+        return Err(SvgGridError::InvalidInput(format!(
+            "--plot-margin top + bottom = {:.4}% of the canvas height leaves no drawable grid area",
+            (spec.margin.top + spec.margin.bottom) * 100.0
+        )));
     }
 
     let mut cells = Vec::with_capacity(spec.count);
-    let mut y = spec.margin.top;
+    let mut y = top_abs;
     for (row, row_weight) in row_signal.iter().take(rows).enumerate() {
         let h = available_h * row_weight / sum_h;
         if h < MIN_CELL_SIDE {
@@ -213,7 +285,7 @@ pub fn compute_grid(spec: GridSpec<'_>) -> Result<GridLayout> {
             };
             return Err(degenerate_cell(flag, value, "tall"));
         }
-        let mut x = spec.margin.left;
+        let mut x = left_abs;
         for (column, column_weight) in column_signal.iter().take(cols).enumerate() {
             let w = available_w * column_weight / sum_w;
             if w < MIN_CELL_SIDE {

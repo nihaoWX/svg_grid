@@ -46,13 +46,11 @@ use fixtures::Fixture;
 use report::Report;
 use run::Totals;
 
-/// `plot-grid`'s own default `--plot-margin` (one number, all four sides), in pt.
-///
-/// `doctor` never passes `--plot-margin`: the corpus is composed at each
-/// fixture's natural size so nobody trips W1 for no reason, and the canvas is
-/// grown by exactly this margin (`--width = panel width + 2 × margin`), which
-/// makes the cell exactly the panel's size (`sx = sy = 1`).
-const DEFAULT_MARGIN: f32 = 24.0;
+// `doctor` passes `--plot-margin 0` explicitly and composes each fixture on a
+// canvas of exactly its natural size (R70): the default --plot-margin is now a
+// percentage of the canvas axis (1.2 %), so it can no longer be added as a fixed
+// 24 units; a zero margin keeps the cell exactly the panel's size (`sx = sy = 1`)
+// without depending on rounding the canvas width/height to whole units.
 
 /// What the report says the first stage is. It is a **library** call now, so there
 /// is no path to print — naming the crate keeps the line informative.

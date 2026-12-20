@@ -40,7 +40,7 @@ fn defaults_match_the_documented_ones() {
     assert_eq!(args.width, 1200.0);
     assert_eq!(args.height, None);
     assert_eq!((args.nrow, args.ncol), (None, None));
-    assert_eq!(args.plot_margin.top, 24.0);
+    assert_eq!(args.plot_margin.top, 0.012);
     assert!(!args.plot_margin_given);
     assert_eq!(args.gap, 0.0);
     assert_eq!(args.labels, None);
@@ -146,7 +146,7 @@ fn every_value_flag_is_taken_and_stored() {
             args.plot_margin.bottom,
             args.plot_margin.left
         ),
-        (1.0, 2.0, 3.0, 4.0)
+        (0.01, 0.02, 0.03, 0.04)
     );
     assert!(args.plot_margin_given);
     assert_eq!(args.normalize.as_ref().unwrap().max_side, 900.0);
@@ -368,7 +368,7 @@ fn help_and_version_win_before_any_value_is_taken() {
 /// `parse_plot_grid` must be un-triggerable, not merely unlikely.
 #[test]
 fn every_registered_flag_is_implemented() {
-    let bare = ["--spacer", "--list-fonts", "--plan"];
+    let bare = ["--spacer", "--list-fonts", "--plan", "--plot-margin"];
     for (flag, _) in FLAGS {
         let mut argv = vec!["plot-grid".to_string(), flag.to_string()];
         if bare.contains(flag) || *flag == "--labels" {

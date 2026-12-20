@@ -16,6 +16,7 @@ fn fit(count: usize, ncol: Option<usize>, nrow: Option<usize>) -> GridLayout {
         width: 1000.0,
         height: None,
         margin: Margins::zero(),
+        auto_label_top: None,
         gap: 0.0,
         rel_widths: &[],
         rel_heights: &[],
@@ -33,6 +34,7 @@ fn fit_default(count: usize) -> GridLayout {
         width: 1000.0,
         height: None,
         margin: Margins::zero(),
+        auto_label_top: None,
         gap: 0.0,
         rel_widths: &[],
         rel_heights: &[],
@@ -129,6 +131,7 @@ fn rel_heights_only_scale_the_shared_row_height() {
         width: 1000.0,
         height: None,
         margin: Margins::zero(),
+        auto_label_top: None,
         gap: 0.0,
         rel_widths: &[],
         rel_heights: &[1.0, 1.0, 2.0],
@@ -156,6 +159,7 @@ fn rel_widths_are_ratios_and_do_not_change_the_derived_height() {
             width: 1000.0,
             height: None,
             margin: Margins::zero(),
+            auto_label_top: None,
             gap: 0.0,
             rel_widths,
             rel_heights: &[],
@@ -194,6 +198,7 @@ fn a_cell_that_rounds_to_zero_pixels_is_rejected() {
             width,
             height: None,
             margin: Margins::zero(),
+            auto_label_top: None,
             gap: 0.0,
             rel_widths,
             rel_heights: &[],
@@ -225,6 +230,7 @@ fn a_cell_that_rounds_to_zero_pixels_is_rejected() {
         width: 0.8,
         height: None,
         margin: Margins::zero(),
+        auto_label_top: None,
         gap: 0.0,
         rel_widths: &[],
         rel_heights: &[],
@@ -248,6 +254,7 @@ fn a_row_that_rounds_to_zero_pixels_is_rejected() {
             width: 1000.0,
             height,
             margin: Margins::zero(),
+            auto_label_top: None,
             gap: 0.0,
             rel_widths: &[],
             rel_heights,
@@ -329,4 +336,244 @@ fn default_grid_inherits_the_d2_row_geometry() {
         assert_close(cell.width, 500.0);
         assert_close(cell.height, 400.0);
     }
+}
+
+/// R70: margins are fractions of the canvas axis, not absolute units.
+#[test]
+fn percent_margins_scale_with_each_canvas_axis() {
+    // Width 1000, 2 columns of aspect 1.25, default 1.2 % (0.012) margins, gap 0:
+    // available_w = 1000 × (1 − 2·0.012) = 976; each natural column weight is the
+    // first panel's aspect 1.25, so natural row height = 976 / 2.5 = 390.4;
+    // H = 390.4 / (1 − 0.024) = 400; left/right = 12, top/bottom = 4.8.
+    let aspects = vec![Some(ASPECT); 2];
+    let grid = compute_grid(GridSpec {
+        count: 2,
+        nrow: None,
+        ncol: Some(2),
+        width: 1000.0,
+        height: None,
+        margin: Margins::percent(1.2),
+        auto_label_top: None,
+        gap: 0.0,
+        rel_widths: &[],
+        rel_heights: &[],
+        aspects: &aspects,
+    })
+    .unwrap();
+    assert_close(grid.height, 400.0);
+    for (index, cell) in grid.cells.iter().enumerate() {
+        assert_close(cell.width, 488.0);
+        assert_close(cell.height, 390.4);
+        assert_close(cell.x, if index == 0 { 12.0 } else { 500.0 });
+        assert_close(cell.y, 4.8);
+    }
+    assert_eq!(Margins::default_percent(), Margins::percent(1.2));
+    assert_eq!(Margins::percent(1.2).top, 0.012);
+
+    // Explicit height: percentages apply to the given H (top = bottom = 7.2,
+    // available_h = 600 − 2·7.2 = 585.6), while width still follows the 1.2 % rule.
+    let aspects = vec![Some(ASPECT); 1];
+    let grid = compute_grid(GridSpec {
+        count: 1,
+        nrow: None,
+        ncol: Some(1),
+        width: 1000.0,
+        height: Some(600.0),
+        margin: Margins::percent(1.2),
+        auto_label_top: None,
+        gap: 0.0,
+        rel_widths: &[],
+        rel_heights: &[],
+        aspects: &aspects,
+    })
+    .unwrap();
+    assert_close(grid.height, 600.0);
+    assert_close(grid.cells[0].x, 12.0);
+    assert_close(grid.cells[0].y, 7.2);
+    assert_close(grid.cells[0].width, 976.0);
+    assert_close(grid.cells[0].height, 585.6);
+}
+
+#[test]
+fn explicit_four_value_percent_margins_use_their_own_axis() {
+    // 60,50,0,0 = top 60 %, right 50 %, bottom 0 %, left 0 %: on W=1000 the width
+    // span is 500; a single aspect-1.25 row is 400 high, and H solves to
+    // 400 / (1 − 0.6) = 1000 with top = 600. The four values do not have to sum
+    // below 100: only each axis' pair matters.
+    let aspects = vec![Some(ASPECT); 1];
+    let grid = compute_grid(GridSpec {
+        count: 1,
+        nrow: None,
+        ncol: Some(1),
+        width: 1000.0,
+        height: None,
+        margin: Margins {
+            top: 0.6,
+            right: 0.5,
+            bottom: 0.0,
+            left: 0.0,
+        },
+        auto_label_top: None,
+        gap: 0.0,
+        rel_widths: &[],
+        rel_heights: &[],
+        aspects: &aspects,
+    })
+    .unwrap();
+    assert_close(grid.height, 1000.0);
+    assert_close(grid.cells[0].x, 0.0);
+    assert_close(grid.cells[0].y, 600.0);
+    assert_close(grid.cells[0].width, 500.0);
+    assert_close(grid.cells[0].height, 400.0);
+}
+
+#[test]
+fn auto_label_band_unions_with_the_percent_top_and_resolves_height() {
+    // Auto letter band (absolute canvas units) applies only when no explicit
+    // --plot-margin was given. Width 1000, 1 panel aspect 1.25, 1.2 % margins,
+    // row span = 976 / 1.25 = 780.8.
+    let run = |auto_label_top: Option<f32>| {
+        let aspects = vec![Some(ASPECT); 1];
+        compute_grid(GridSpec {
+            count: 1,
+            nrow: None,
+            ncol: Some(1),
+            width: 1000.0,
+            height: None,
+            margin: Margins::percent(1.2),
+            auto_label_top,
+            gap: 0.0,
+            rel_widths: &[],
+            rel_heights: &[],
+            aspects: &aspects,
+        })
+        .unwrap()
+    };
+    // Band smaller than the percent top (1.2 % of 800 = 9.6): pure percent.
+    let no_band = run(None);
+    assert_close(no_band.height, 800.0);
+    assert_close(no_band.cells[0].y, 9.6);
+    let tiny_band = run(Some(5.0));
+    assert_close(tiny_band.height, 800.0);
+    assert_close(tiny_band.cells[0].y, 9.6);
+
+    // Band larger than the percent top (40 > 9.6): H = (780.8 + 40) / (1 − 0.012),
+    // top = 40, bottom = 1.2 % of H, and the cell keeps 780.8.
+    let band = run(Some(40.0));
+    let expected_h = (780.8 + 40.0) / (1.0 - 0.012);
+    assert_close(band.height, expected_h);
+    assert_close(band.cells[0].y, 40.0);
+    assert_close(band.cells[0].height, 780.8);
+    assert_close(band.cells[0].x, 12.0);
+
+    // Explicit height: band only lifts the top to max(7.2, 40) = 40 and the row
+    // gets the remaining 600 − 40 − 7.2 = 552.8.
+    let aspects = vec![Some(ASPECT); 1];
+    let explicit = compute_grid(GridSpec {
+        count: 1,
+        nrow: None,
+        ncol: Some(1),
+        width: 1000.0,
+        height: Some(600.0),
+        margin: Margins::percent(1.2),
+        auto_label_top: Some(40.0),
+        gap: 0.0,
+        rel_widths: &[],
+        rel_heights: &[],
+        aspects: &aspects,
+    })
+    .unwrap();
+    assert_close(explicit.height, 600.0);
+    assert_close(explicit.cells[0].y, 40.0);
+    assert_close(explicit.cells[0].height, 552.8);
+}
+
+#[test]
+fn percent_margins_fail_closed_when_no_area_is_left() {
+    let run = |width: f32, height: Option<f32>, margin: Margins, gap: f32| {
+        let aspects = vec![Some(ASPECT); 1];
+        compute_grid(GridSpec {
+            count: 1,
+            nrow: None,
+            ncol: Some(1),
+            width,
+            height,
+            margin,
+            auto_label_top: None,
+            gap,
+            rel_widths: &[],
+            rel_heights: &[],
+            aspects: &aspects,
+        })
+    };
+    // Width axis: left + right >= 100 %.
+    for margin in [
+        Margins::percent(100.0),
+        Margins::percent(50.0),
+        Margins {
+            top: 0.0,
+            right: 0.6,
+            bottom: 0.0,
+            left: 0.5,
+        },
+    ] {
+        let error = run(1000.0, None, margin, 0.0).unwrap_err();
+        assert!(
+            error.to_string().contains("--plot-margin")
+                && error.to_string().contains("canvas width"),
+            "{error}"
+        );
+    }
+    // Height axis, both derived and explicit (left/right zero so the width axis
+    // stays valid and the height rule is what fails).
+    for height in [None, Some(600.0)] {
+        for margin in [
+            Margins {
+                top: 1.0,
+                right: 0.0,
+                bottom: 0.0,
+                left: 0.0,
+            },
+            Margins {
+                top: 0.5,
+                right: 0.0,
+                bottom: 0.5,
+                left: 0.0,
+            },
+            Margins {
+                top: 0.6,
+                right: 0.0,
+                bottom: 0.6,
+                left: 0.0,
+            },
+        ] {
+            let error = run(1000.0, height, margin, 0.0).unwrap_err();
+            assert!(
+                error.to_string().contains("--plot-margin")
+                    && error.to_string().contains("canvas height"),
+                "{error}"
+            );
+        }
+    }
+    // Width margin plus gap can still leave no area although each is small:
+    // with 3 columns, two gaps of 500 leave 976 − 1000 < 0.
+    let aspects = vec![Some(ASPECT); 3];
+    let error = compute_grid(GridSpec {
+        count: 3,
+        nrow: None,
+        ncol: Some(3),
+        width: 1000.0,
+        height: None,
+        margin: Margins::percent(1.2),
+        auto_label_top: None,
+        gap: 500.0,
+        rel_widths: &[],
+        rel_heights: &[],
+        aspects: &aspects,
+    })
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("--plot-margin") && error.to_string().contains("--gap"),
+        "{error}"
+    );
 }

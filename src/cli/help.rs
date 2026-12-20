@@ -50,7 +50,16 @@ canvas and grid:
                           (default all 1). A length that does not match the grid is an error.
   --gap <pt>              gap between cells; default 0.
   --plot-margin <all>|<top,right,bottom,left>
-                          outer margins; default 24.
+                          outer margins as percentages of the canvas axis; default
+                          1.2 (1.2%). One value = all four sides; four values =
+                          top,right,bottom,left. Left/right are percentages of the
+                          canvas width, top/bottom of its height (so a cumulative
+                          outer call adds its own margin on the final canvas). A
+                          bare --plot-margin (no value) means the default; it still
+                          counts as not explicitly given, so the letter band is
+                          reserved automatically. `0` is zero margin; a `%` suffix
+                          is a usage error. When --height is omitted, H satisfies
+                          H = top%*H + bottom%*H + gaps + natural rows.
   --normalize-input-max-side <pt>
                           rescale every input so its longer side is at most this.
   --plan                  print the layout and exit 0: the canvas size, then one line
@@ -130,7 +139,7 @@ doctor (self-check: run the whole fixture corpus end to end):
                           Each fixture is composed at its own natural size, through
                           the real two stages: the converter (called in process, no
                           second binary is looked up), then plot-grid
-                          (--png-dpi 300, canvas = panel + the default --plot-margin).
+                          (--png-dpi 300, canvas = panel's natural size, --plot-margin 0).
   --only <glob>           run only the fixture ids matching this glob: `*` is any
                           run of characters, `?` is one, matching is anchored at
                           both ends; e.g. --only 'ggplot2/*' or --only '*heatmap'.

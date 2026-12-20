@@ -215,8 +215,11 @@ def family_a():
         '<rect x="0" y="0" width="20" height="20" fill="#000000"/></pattern></defs>'
         '<rect x="0" y="0" width="120" height="80" fill="url(#h)"/></g></svg>'))
     out = TMP / "a1_us_grid.svg"
-    svg = compose(src, "a1_us_grid.svg", "--width", "148", "--ncol", "1", "--plot-margin", "24")
-    check('x="24" y="24" width="16.667" height="16.667"' in svg and
+    # R70: margin 为画布百分比；20.930233%×H(114.667)=24 px，16.216216%×148=24 px
+    svg = compose(src, "a1_us_grid.svg", "--width", "148", "--ncol", "1",
+                  "--plot-margin", "20.930233,16.216216,20.930233,16.216216")
+    # R70: 百分比换算后 cell x=24 以三位小数写成 24.000（旧绝对 24 打印为 24）
+    check('x="24.000" y="24" width="16.667" height="16.667"' in svg and
           '<rect x="0" y="0" width="16.667" height="16.667"' in svg,
           "A1 userSpaceOnUse：tile 平移、body 停在 tile 原点", svg[:900] if len(svg) < 200000 else "")
 
@@ -252,8 +255,10 @@ def family_a():
         '<pattern id="q" patternUnits="userSpaceOnUse" x="10" y="10" width="20" height="20">'
         '<rect x="7" y="3" width="6" height="4" fill="#000000"/></pattern></defs>'
         '<rect x="10" y="10" width="100" height="60" fill="url(#q)"/></g></svg>'))
-    svg3 = compose(src3, "a3_asym_grid.svg", "--width", "148", "--ncol", "1", "--plot-margin", "24")
-    check('<rect x="5.833" y="2.500" width="5" height="3.333" fill="#000000"/>' in svg3,
+    svg3 = compose(src3, "a3_asym_grid.svg", "--width", "148", "--ncol", "1",
+                   "--plot-margin", "20.930233,16.216216,20.930233,16.216216")
+    # R70: 百分比换算后 6×5/6=5.000（旧绝对 margin 下打印为 5）
+    check('<rect x="5.833" y="2.500" width="5.000" height="3.333" fill="#000000"/>' in svg3,
           "A3 非对称 body：缩放 (7,3,6,4)×0.8333 且不平移", svg3[:900])
 
     # A4 s=1：body 逐字节原样。
@@ -392,7 +397,7 @@ def family_c():
         return
     out = TMP / "c1_bars_grid.svg"
     run([BIN, "plot-grid", "--input", bars, "--output", out, "--width", "288", "--ncol", "1",
-         "--plot-margin", "24"])
+         "--plot-margin", "11.538462,8.333333,11.538462,8.333333"])
     scale = 240 / 288.0
     src_img = render(bars, "c1_bars_src", scale)
     out_img = render(out, "c1_bars_out", 1.0)
@@ -408,7 +413,7 @@ def family_c():
         return
     out2 = TMP / "c2_s36_grid.svg"
     run([BIN, "plot-grid", "--input", s36, "--output", out2, "--width", "288", "--ncol", "1",
-         "--plot-margin", "24"])
+         "--plot-margin", "9.691477,8.333333,9.691477,8.333333"])
     scale2 = 240 / (533.76 * 4 / 3)
     a = render(s36, "c2_s36_src", scale2)
     b = render(out2, "c2_s36_out", 1.0)

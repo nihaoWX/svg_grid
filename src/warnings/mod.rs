@@ -72,8 +72,9 @@ pub use scale::*;
 /// (`|sx - 1|` / `|sy - 1|`).
 ///
 /// 0.5 %: the canonical silent bug — an outer assembly that forgets
-/// `--plot-margin 0` — shrinks each row block by `(W - 2·24) / W`, which at
-/// `W = 4961` is `0.99032` (a **0.97 %** deviation). A 1 % tolerance would miss
+/// `--plot-margin 0` — now shrinks each row block by the default 1.2 % margin
+/// on each side (`(W - 2·0.012·W) / W = 0.976`, a **2.4 %** deviation; before R70
+/// the fixed 24 units gave `0.99032` at `W = 4961`). A 1 % tolerance would miss
 /// exactly the case this warning exists for, so the threshold is 0.5 %. The S22
 /// reference pipeline draws every panel at its cell size and is exact to 1e-4,
 /// so it never trips this.
@@ -155,8 +156,8 @@ pub const NOTE_PASSTHROUGH: &str = "a browser is lenient about a malformed or no
 
 /// Cause behind W5: what a clipped letter looks like in the output.
 pub const NOTE_LABEL_CLIP: &str =
-    "a letter is kept inside the canvas: a too-small --plot-margin moves \
-     its baseline inward, and omitting --plot-margin reserves a band that fits it.";
+    "a letter stays inside the canvas: a small --plot-margin moves its baseline inward; \
+     omit it to reserve a band.";
 
 /// Cause behind W9: what a dangling `url(#…)` costs, and which `<defs>` elements
 /// can define the id.

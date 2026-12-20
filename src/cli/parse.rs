@@ -8,6 +8,10 @@ use std::path::PathBuf;
 
 use svg_grid::{InputNormalize, Margins, SvgInput};
 
+use super::args_helpers::{
+    count, is_flag_like, non_negative, parse_f32, parse_f32_list, parse_f64, positive_f32,
+    positive_f64, take_value,
+};
 use super::CliError;
 
 /// Every flag the `plot-grid` subcommand accepts — **one spelling per meaning**.
@@ -146,7 +150,7 @@ impl Default for PlotGridArgs {
             ncol: None,
             rel_widths: Vec::new(),
             rel_heights: Vec::new(),
-            plot_margin: Margins::uniform(24.0),
+            plot_margin: Margins::default_percent(),
             plot_margin_given: false,
             gap: 0.0,
             normalize: None,
@@ -239,6 +243,27 @@ fn parse_plot_grid(rest: &[String]) -> Result<PlotGridArgs, CliError> {
             _ => {}
         }
 
+        // `--plot-margin` takes an *optional* value since R70: a bare flag (or one
+        // directly followed by another known flag) means the tool default (1.2 % on
+        // every side) and counts as NOT explicitly given — exactly like omitting
+        // it, so the automatic letter band still applies. A value token that is not
+        // a flag (including a negative number) is parsed and validated as before.
+        if flag == "--plot-margin" {
+            match rest.get(index + 1) {
+                Some(value) if !is_flag_like(value) => {
+                    args.plot_margin = parse_margins(flag, value)?;
+                    args.plot_margin_given = true;
+                    index += 2;
+                }
+                _ => {
+                    args.plot_margin = Margins::default_percent();
+                    args.plot_margin_given = false;
+                    index += 1;
+                }
+            }
+            continue;
+        }
+
         // `--labels` takes an *optional* value: a bare `--labels` (or one directly
         // followed by another flag) means AUTO; `--labels A,B` sets the letters.
         if flag == "--labels" {
@@ -301,10 +326,6 @@ fn parse_plot_grid(rest: &[String]) -> Result<PlotGridArgs, CliError> {
             "--rel-widths" => args.rel_widths = parse_rel_list(flag, value)?,
             "--rel-heights" => args.rel_heights = parse_rel_list(flag, value)?,
             "--gap" => args.gap = non_negative(flag, parse_f32(flag, value)?)?,
-            "--plot-margin" => {
-                args.plot_margin = parse_margins(flag, value)?;
-                args.plot_margin_given = true;
-            }
             "--normalize-input-max-side" => {
                 args.normalize = Some(InputNormalize {
                     max_side: positive_f32(flag, parse_f32(flag, value)?)?,
@@ -366,23 +387,6 @@ fn canonical(flag: &str) -> Option<&'static str> {
         .find(|name| *name == flag)
 }
 
-/// Whether a token would be read as a flag rather than a value. A negative number
-/// (`--vjust -0.25`) is a value, not a flag.
-pub(super) fn is_flag_like(token: &str) -> bool {
-    token.starts_with('-') && token.parse::<f64>().is_err()
-}
-
-pub(super) fn take_value<'a>(
-    rest: &'a [String],
-    index: usize,
-    flag: &str,
-) -> Result<&'a str, CliError> {
-    match rest.get(index + 1) {
-        Some(next) if !is_flag_like(next) => Ok(next.as_str()),
-        _ => Err(CliError::usage(format!("missing value for {flag}"))),
-    }
-}
-
 fn parse_traced_text(value: &str) -> Result<bool, CliError> {
     match value {
         "on" => Ok(true),
@@ -391,87 +395,6 @@ fn parse_traced_text(value: &str) -> Result<bool, CliError> {
             "--traced-text must be on or off, got {value:?}"
         ))),
     }
-}
-
-fn parse_f32(flag: &str, value: &str) -> Result<f32, CliError> {
-    let parsed: f32 = value
-        .parse()
-        .map_err(|_| CliError::usage(format!("{flag} must be a number, got {value:?}")))?;
-    if !parsed.is_finite() {
-        return Err(CliError::usage(format!(
-            "{flag} must be a finite number, got {value:?}"
-        )));
-    }
-    Ok(parsed)
-}
-
-fn parse_f64(flag: &str, value: &str) -> Result<f64, CliError> {
-    let parsed: f64 = value
-        .parse()
-        .map_err(|_| CliError::usage(format!("{flag} must be a number, got {value:?}")))?;
-    if !parsed.is_finite() {
-        return Err(CliError::usage(format!(
-            "{flag} must be a finite number, got {value:?}"
-        )));
-    }
-    Ok(parsed)
-}
-
-fn positive_f32(flag: &str, value: f32) -> Result<f32, CliError> {
-    if value <= 0.0 {
-        return Err(CliError::usage(format!(
-            "{flag} must be greater than zero, got {value}"
-        )));
-    }
-    Ok(value)
-}
-
-fn positive_f64(flag: &str, value: f64) -> Result<f64, CliError> {
-    if value <= 0.0 {
-        return Err(CliError::usage(format!(
-            "{flag} must be greater than zero, got {value}"
-        )));
-    }
-    Ok(value)
-}
-
-fn non_negative(flag: &str, value: f32) -> Result<f32, CliError> {
-    if value < 0.0 {
-        return Err(CliError::usage(format!(
-            "{flag} must not be negative, got {value}"
-        )));
-    }
-    Ok(value)
-}
-
-/// `--nrow` / `--ncol`: a positive integer. Zero is rejected at parse time; the
-/// layout would otherwise divide by it (a panic, `rc=101`).
-pub(super) fn count(flag: &str, value: &str) -> Result<usize, CliError> {
-    let parsed: usize = value.parse().map_err(|_| {
-        CliError::usage(format!("{flag} must be a positive integer, got {value:?}"))
-    })?;
-    if parsed == 0 {
-        return Err(CliError::usage(format!(
-            "{flag} must be greater than zero, got {value:?}"
-        )));
-    }
-    Ok(parsed)
-}
-
-fn parse_f32_list(flag: &str, value: &str) -> Result<Vec<f32>, CliError> {
-    let values: Result<Vec<f32>, CliError> = value
-        .split(',')
-        .map(str::trim)
-        .filter(|part| !part.is_empty())
-        .map(|part| parse_f32(flag, part))
-        .collect();
-    let values = values?;
-    if values.is_empty() {
-        return Err(CliError::usage(format!(
-            "{flag} must be a comma-separated list containing at least one number"
-        )));
-    }
-    Ok(values)
 }
 
 /// `--rel-*`: every multiplier must be strictly positive. A zero weight used to
@@ -503,23 +426,40 @@ fn take_rel_value<'a>(rest: &'a [String], index: usize, flag: &str) -> Result<&'
     }
 }
 
+/// `--plot-margin`: percentages of the canvas axis (R70), **not** absolute pt.
+///
+/// `1.2` = 1.2 % (= 0.012 as a fraction): one value applies to all four sides,
+/// four values are `top,right,bottom,left` and each is a percent of its own axis
+/// (top/bottom of the resolved canvas height, left/right of its width). A `%`
+/// suffix is a usage error naming the flag and token. Values are stored as
+/// fractions in [`Margins`]; the range/sum checks that depend on the canvas stay
+/// fail-closed in [`crate::layout::compute_grid`].
 fn parse_margins(flag: &str, value: &str) -> Result<Margins, CliError> {
+    if let Some(bad) = value
+        .split(',')
+        .map(str::trim)
+        .find(|part| part.contains('%'))
+    {
+        return Err(CliError::usage(format!(
+            "{flag} takes percentages without a '%' sign (e.g. 1.2), got {bad:?}"
+        )));
+    }
     let values = parse_f32_list(flag, value)?;
     if values.iter().any(|value| *value < 0.0) {
         return Err(CliError::usage(format!(
-            "{flag} values must be non-negative"
+            "{flag} values must be non-negative (percent of the canvas axis)"
         )));
     }
     match values.as_slice() {
-        [all] => Ok(Margins::uniform(*all)),
+        [all] => Ok(Margins::percent(*all)),
         [top, right, bottom, left] => Ok(Margins {
-            top: *top,
-            right: *right,
-            bottom: *bottom,
-            left: *left,
+            top: *top / 100.0,
+            right: *right / 100.0,
+            bottom: *bottom / 100.0,
+            left: *left / 100.0,
         }),
         _ => Err(CliError::usage(format!(
-            "{flag} must be one number or four comma-separated numbers: top,right,bottom,left"
+            "{flag} must be one percentage or four comma-separated percentages: top,right,bottom,left"
         ))),
     }
 }

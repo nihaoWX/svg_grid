@@ -7,17 +7,14 @@
 
 | 项 | 语义 | 落地状态 |
 |---|---|---|
-| `--width` / `--height` | `--width` 定尺度；**省略 `--height`（或写 `--height auto`，二者等义，大小写不敏感）** ⇒ 画布高由"各行自然高（分配宽 ÷ 该行 Σ纵横比）+ margin + gap"推出，**该值就是输出画布**（`viewBox` 与 PNG 像素同一尺寸） | **已对齐 R**（用户明确要求"输入什么就输出什么"，不做"逻辑尺寸 ≠ 输出尺寸"的分裂） |
+| `--width` / `--height` | `--width` 定尺度；**省略 `--height`（或写 `--height auto`，二者等义，大小写不敏感）** ⇒ 画布高由"各行自然高（分配宽 ÷ 该行 Σ纵横比）+ 上下百分比 margin + gap"推出，即 `H = (row_gaps + Σh)/(1 − top% − bottom%)`，**该值就是输出画布**（`viewBox` 与 PNG 像素同一尺寸）；显式 `--height` 直接用给定 H 算上下百分比（`available_h ≤ 0` fail-closed） | **已对齐 R**（用户明确要求"输入什么就输出什么"，不做"逻辑尺寸 ≠ 输出尺寸"的分裂） |
 | `--rel-widths` / `--rel-heights` | 语义是"**乘在自然尺寸上的倍数**"（`1,1,2` ≡ `3.2,3.2,6.4`，只算比值）；**省略 `--rel-widths`** ⇒ 列宽按各输入 canvas 纵横比分配 ⇒ 每格宽高比 = 其画布宽高比 ⇒ **零变形**；**省略 `--rel-heights`** ⇒ 行高按各行自然高 | **已对齐 R**（`rep()` 式自动补齐**没做**，反而是 fail-closed，见下） |
-| 字母空间 | 用 `--labels` 且**未显式给 `--plot-margin`** ⇒ 自动留字母带；显式给了则**尊重它**，并在字母会被裁时告警（W5） | **已对齐 R**（R 用外层 `ggdraw + plot.margin` 一次预留） |
+| 字母空间 | 用 `--labels` 且**未显式给 `--plot-margin`**（裸 `--plot-margin` 也算未显式给）⇒ 自动留字母带：`top_abs = max(pct_top·H, band)` 与 `H` 联立（`top%` 等价取 `max(1.2%, band/H)`）；显式给了则**尊重它**，并在字母会被裁时告警（W5） | **已对齐 R**（R 用外层 `ggdraw + plot.margin` 一次预留） |
 | 空位/垫片 | `--input none` 占一个空格（R 的 `plot_grid(NULL, pp, NULL, rel_widths = c(0.08, 1-0.16, 0.08))` 等价物）；垫片的自然纵横比**按 1:1 计**，可用 `--rel-widths` 调 | **已有**（R 的 `NULL` 靠 `rel_widths` 定份额；这里没有天然尺寸，取正方） |
 | `rel_*` 长度不符 | **fail-closed**：长度/取值非法直接报错 | **比 R 更严**（R 的 `rep()` 自动补齐；本项目原则是 fail-closed） |
 | `--height` 与 `--rel-heights` 的关系 | **显式给 `--width/--height` 时完全正交**（画布你定，`rel_*` 只在矩形内重分配格子）；**省略 `--height`（auto）时** `--rel-heights` 还会决定推出的画布高（画布高 = Σ行高，行高 = 自然高 × 倍数） | 实现细节 |
 
-**字母带与 margin 的耦合（与 R 的差异点）**：`--label-size auto` 是**画布宽的比例**、而 margin 是**常数**
-⇒ 改 `--width` 就要**重算 margin**：默认 24 在 `W = 1200` 时会直接把字母裁掉（需 `margin.top ≥ ≈0.98 × 字号`）。
-R 端不存在这条耦合（字号与 margin 同为 pt、随 dpi 同步缩放）。**规格化做法**：用 `--labels` 且**不显式给**
-`--plot-margin`，让字母带自动预留。
+**字母带与 margin 的耦合（与 R 的差异点）**：`--plot-margin` 数值是**画布百分比**（R70 起；左右 `W×p%/100`、上下 `H×p%/100`，默认四边各 `1.2%`，累积天然成立），`--label-size auto` 是**画布宽的比例**、字母带 `auto_label_top_band(size, vjust)` 仍是**绝对 pt**（随画布宽缩放）⇒ 未显式给 margin 且有字母时二者联立：`top_abs = max(1.2%·H, band)`，`H = (row_gaps + Σh + top_abs)/(1 − bottom%)`（等价于 `top% = max(1.2%, band/H)`），`--plan` 与真跑共用同一 `compute_grid`。显式 margin 时 `top_abs = max(pct_top·H, band)`、`available_h = H − top_abs − bottom%·H − row_gaps`，`available_h ≤ 0` fail-closed。**规格化做法**：用 `--labels` 且**不显式给** `--plot-margin`，让字母带自动预留。
 
 **现状摘要**：`--width` 定尺度；省略 `--height` 即自动推出；省略 `--rel-*` 即自然尺寸；
 显式给 `--height`/`--rel-*` 时保持旧的"填满画布"语义（**旧调用点不受影响，但把 `--rel-widths` 填成
@@ -35,8 +32,8 @@ R 端不存在这条耦合（字号与 margin 同为 pt、随 dpi 同步缩放�
   两轴独立**缩放，即把画布盒**拉伸铺满格子**（是变形，不是留白）。因此
   **格子宽高比必须与源画布宽高比一致**，否则面板变形。调用方通过
   `--width/--height/--ncol/--nrow/--rel-widths/--rel-heights` 配准
-  （`available_w = W − margin.left − margin.right − gap·(ncol−1)`，`cell_w = available_w·relw_i/Σrelw`，行同理；
-  默认 `margin = 24`、`gap = 0`）。
+  （`available_w = W×(1 − left% − right%) − gap·(ncol−1)`，`cell_w = available_w·relw_i/Σrelw`，行同理；
+  默认 `left%=right%=top%=bottom%=1.2%`、`gap = 0`；`left%+right% ≥ 100%` / `top%+bottom% ≥ 100%` 或可用宽高 ≤ 0 时 `InvalidInput` fail-closed，文案点名 `--plot-margin` 与百分比值）。
 - **画布尺寸 = 输出栅格的像素数**（SVG 是矢量，画布尺寸不影响清晰度，只影响坐标与 PNG 像素数）。
 - **PNG 的 dpi 是文件元数据（pHYs 块）**：`--png-dpi`（默认 600）只写元数据，不改像素数、不缩放坐标。
 - `AlignMode` 目前在 `plot_grid()` 内**未被使用**（`main.rs` 恒传 `AlignMode::Panels`）。

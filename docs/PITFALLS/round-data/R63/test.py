@@ -222,9 +222,9 @@ def family_b():
     for index, rel in enumerate(fixtures):
         source = ROOT / rel
         rc, data, stderr, _ = grid(BIN, "b-p%d" % index, [source],
-                                   ["--width", "600", "--ncol", "1"])
+                                   ["--width", "600", "--ncol", "1", "--plot-margin", "0"])
         rc_old, data_old, _, _ = grid(PRE, "b-q%d" % index, [source],
-                                      ["--width", "600", "--ncol", "1"])
+                                      ["--width", "600", "--ncol", "1", "--plot-margin", "0"])
         if not parity_pair(rc, data, rc_old, data_old):
             diffs.append(rel)
         if warning_lines(stderr):
@@ -248,7 +248,7 @@ def family_b():
     check(silenced_fix == len(fixtures) - failing_fix - 1,
           "B/every rc=0 fixture plot-grid run has 0-byte stderr except pre-existing regplot",
           "silent=%d failing=%d" % (silenced_fix, failing_fix))
-    check(not diffs, "B/rc and normalized output bytes equal the pre-R63 build (289 runs)",
+    check(not diffs, "B/rc and normalized output bytes equal the pre-R63 build (289 runs; R70 explicit --plot-margin 0 for plot-grid)",
           "differences=%d first=%s" % (len(diffs), diffs[:3]))
     print("     (B: convert=%d rc0=%d fail-closed=%d; fixtures=58 rc0=%d "
           "fail-closed=%d)" % (len(tracked), silenced, failing, silenced_fix,

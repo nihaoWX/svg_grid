@@ -384,7 +384,7 @@ def family_c():
     for rel in fixtures:
         out = TMP / "g.svg"
         args = ["plot-grid", "--input", str(ROOT / rel), "--output", str(out),
-                "--width", "600", "--ncol", "1"]
+                "--width", "600", "--ncol", "1", "--plot-margin", "0"]
         pre = one(PRE, args, out)
         post = one(BIN, args, out)
         if pre[0] == 0:
@@ -394,7 +394,7 @@ def family_c():
                   and b"auto-conversion failed for" in pre[3]
                   and b"auto-conversion failed for" in post[3]):
             grid.append(rel)
-    check(not grid, "C/58 plot-grid rc+产物 归一化后 0 差", grid[:3])
+    check(not grid, "C/58 plot-grid rc+产物 归一化后 0 差（R70 显式 --plot-margin 0）", grid[:3])
 
 
 def family_d():
@@ -405,8 +405,8 @@ def family_d():
     check(proc.returncode == 0 and "PASS  4 bypass self-test(s) all red" in proc.stdout,
           "D/gate --self-test 4 绕过全红", proc.stdout[-200:] + proc.stderr[-200:])
     proc = subprocess.run([sys.executable, str(gate)], capture_output=True, text=True)
-    check(proc.returncode == 0 and "PASS  840 `#[test]` function(s) all assert something" in proc.stdout,
-          "D/gate 全树 PASS 840", proc.stdout[-200:] + proc.stderr[-200:])
+    check(proc.returncode == 0 and "PASS  854 `#[test]` function(s) all assert something" in proc.stdout,
+          "D/gate 全树 PASS 854", proc.stdout[-200:] + proc.stderr[-200:])
     src = write("d-tspan", blank(CLASSES["tspan-x"][0]))
     rc, text, data = convert_write(VIS, src, TMP / "d.svg")
     check(rc == 1 and 'x="1e999"' in text and "1 problem(s)" in text,

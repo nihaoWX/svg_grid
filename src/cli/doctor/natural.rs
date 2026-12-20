@@ -1,7 +1,7 @@
 //! A source SVG's **natural** width and height, in points.
 //!
 //! `doctor` composes every fixture at its own natural size (canvas = panel +
-//! `2 × --plot-margin` default) so that no fixture trips W1 just because doctor
+//! with `--plot-margin 0`, R70) so that no fixture trips W1 just because doctor
 //! resized it. That means reading `width`/`height` off the source file — the
 //! corpus writes them in `pt` (svglite: `width='216.00pt'`, matplotlib:
 //! `width="216pt"`), but `px`/`in`/`cm`/`mm`/`pc` are converted too, and a file

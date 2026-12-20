@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use crate::cli::parse::{count, take_value};
+use crate::cli::args_helpers::{count, take_value};
 use crate::cli::CliError;
 
 /// Every flag `doctor` accepts: canonical spelling, then aliases.

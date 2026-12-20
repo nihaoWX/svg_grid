@@ -38,6 +38,7 @@ fn composed_product_has_no_panel_box_and_recomposes_idempotently() {
         rel_heights: vec![],
         gap: 0.0,
         margin: Margins::zero(),
+        auto_label_top: None,
         align: AlignMode::Panels,
         labels: None,
         normalize: None,
