@@ -5,8 +5,8 @@
 `tools/svg_grid/` 是一个**纯 SVG 面板组图器**（project-development 任务）。
 
 - 核心能力：`svg_grid plot-grid` 把多个 SVG 面板按网格拼成一张成品 SVG/SVGZ，可选输出 PNG / AVIF。
-- 它不是通用 SVG 工具，而是带**显式标签协议**的组图器：每个输入必须自带
-  `<rect data-panel-box="main" .../>` 与 `data-scale` 分组，否则组图结果错误、或直接报错退出。
+- 它不是通用 SVG 工具，而是带**显式标签协议**的组图器：输入须自带 `data-scale` 分组（面板几何 = 画布盒：
+  `viewBox`，否则根 `width`/`height`），否则组图错误或报错退出；老式 `data-panel-box` rect 仅作兼容输入。
 - 协议的设计目标：**面板几何随格子缩放，而文字大小、点径、线宽保持不变**——即 R `grid`/`cowplot`
   的 grob 语义，在 SVG 层面用标签显式表达。普通 SVG 没有这个语义：整组 `transform="scale(s)"`
   会把文字和点一起缩放。
@@ -95,7 +95,7 @@ tools/svg_grid/
 │   ├── cli/                    # 参数解析 / 帮助文本 / 执行 / 单测
 │   ├── lib.rs                  # plot_grid()：布局 → 逐输入按标签协议变换 → 拼装输出
 │   ├── layout.rs               # 网格划分（nrow/ncol/rel-*/margin/gap）→ 每个 cell 的 Rect
-│   ├── geom.rs                 # canvas box / panel box 解析；scale_panel_to_cell
+│   ├── geom.rs                 # 画布盒/面板盒兼容解析；scale_panel_to_cell
 │   ├── transform/              # 按 data-scale 逐图元重写坐标（mod/primitives/lengths/paths/units/patterns）
 │   ├── path/                   # <path d> 的解析 / 按轴重写 / 展平（mod/parse/rewrite/flatten/tests）
 │   ├── ink/                    # 内容墨迹盒（W6 用；mod/walk/bbox/shapes/text/uses/tests）
@@ -129,7 +129,7 @@ tools/svg_grid/
 
 | 文件 | 写什么 | 什么时候看 |
 |---|---|---|
-| `ARCHITECTURE/tag-protocol.md` | 输入契约（面板盒/`data-scale` 五策略）、支持图元、**分界原则与判据**、`<path>` 保真边界、失败口径 | 要改主库能搬什么、要判断某个构造该归主库还是 `convert` |
+| `ARCHITECTURE/tag-protocol.md` | 输入契约（`data-scale` 五策略/面板几何）、支持图元、**分界原则与判据**、`<path>` 保真边界、失败口径 | 要改主库能搬什么、要判断某个构造该归主库还是 `convert` |
 | `ARCHITECTURE/layout.md` | 布局语义（`--height` 可省、`rel_*` 倍数、字母带、垫片）、几何约束、`s`/字号、**设计参照与对齐表** | 调版面、判断"该不该手算某个值"、核对与 R 的偏差 |
 | `ARCHITECTURE/convert.md` | 翻译手段、仍 fail-closed 的构造、**`<path>` 出形态决策表**、幂等语义、方言兼容性 | 动 `src/convert/`、遇到新方言、判断某构造成不成 |
 | `ARCHITECTURE/warnings.md` | 告警怎么写（三要素/聚合/非致命/英文）、判据取向与容差理由、**W1–W7 表**、**与 skill 的配合契约** | 加/改告警、写指南里的"读 stderr"那句、判断某情形该不该出声 |

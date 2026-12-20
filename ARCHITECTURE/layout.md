@@ -53,10 +53,11 @@ R 端不存在这条耦合（字号与 margin 同为 pt、随 dpi 同步缩放�
   **行为变更（有意）**：15 输入 `--ncol 4`（4+4+4+3）旧 `1000×866.667`、末行 `250×266.667` →
   新 `1000×800`、全 `250×200`；同一列里纵横比不一致的面板会按格子拉伸（旧按本行 aspect 定行高），
   需要不同行高请用 `--rel-heights`；`--input NULL` 出现在任意行都按 1:1 占一列权重（旧只按本行实际面板算）。
-- **未打标签输入自动 convert（2026-11-22 D4 修复，R32）**：`plot-grid` 与 `--plan` 的每条输入解析后若**没有**
-  `data-panel-box="main"`，进程内调用 `svg_grid::convert::convert(&svg, false)`（纯字符串、不写原图、每条输入
-  最多一次），用转换产物继续 normalize 与取面板框；**已带 panel-box 的输入（组合图、嵌套中间产物）不转换**，
-  产物字节不变。转换失败 ⇒ rc=2，文案点名输入、列前 3 条 finding 并建议 `svg_grid convert --report` 排查；
+- **未打标签输入自动 convert（2026-11-22 D4 修复，R32；R68 与去面板盒解耦）**：`plot-grid` 与 `--plan` 的每条
+  输入解析后若**没有协议标记**（`data-svg-grid-cell`、`data-scale`、老 `data-panel-box` 三者皆无），进程内调用
+  `svg_grid::convert::convert(&svg, false)`（纯字符串、不写原图、每条输入最多一次），用转换产物继续 normalize 与
+  取面板框；**已打标签输入（已转换卡片、组合图、嵌套中间产物）不转换**，产物字节不变；面板几何有面板盒用盒，
+  无盒回退画布盒（`viewBox` 优先，否则根 `width`/`height`）。转换失败 ⇒ rc=2，文案点名输入、列前 3 条 finding 并建议 `svg_grid convert --report` 排查；
   自动转换的诊断（converter warnings）默认静音、`--verbose` 可见。原图只读：bytes / SHA-256 / mtime 不变。
 - **默认网格（2026-11-22 D3 修复，R30）**：不给 `--ncol/--nrow` ⇒ `cols = ceil(sqrt(count))`、
   `rows = ceil(count/cols)`，`count` = 输入槽位数（**含**显式 `--input NULL`）；末行不满合法、末尾槽位自动按
@@ -93,9 +94,8 @@ R 端不存在这条耦合（字号与 margin 同为 pt、随 dpi 同步缩放�
 放大超过 `s` 会被裁掉或压到刻度上。
 
 **核对 `s` 的方法**：用**带 `data-scale` 标签**的元素坐标反解
-（`sx = (out.x − out_panelbox.x) / (in.x − in_panelbox.x)`）。**不要**用 `data-panel-box` 那个 rect 判断
-——它通常没有 `data-scale` 标签、默认策略是"只平移"，尺寸本来就不变（实测某次真实 `s` 是 0.860/0.803，
-而按 rect 判会得出 1.0）。
+（`sx = (out.x − 格原点) / (in.x − 画布原点)`；老输入带面板盒时原点也可用盒坐标）。**不要**用 `data-panel-box`
+那个 rect 判断（产物不含面板盒；老输入里它通常没有 `data-scale` 标签、默认策略是"只平移"，尺寸本来就不变）。
 
 **逐行归一化的代价**：逐行按各自格宽归一化（保证 `s = 1`）⇒ **不同行的纸面字号不同**
 （S22 实测 5.85 / 3.96 / 9.10 pt）。要全图字号一致，只能放弃 `s = 1` 或让各行格宽一致。
