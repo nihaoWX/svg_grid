@@ -5,11 +5,11 @@
   `default-assembly.md`/`default-draw.md` 同步到数据根 `~/svg_grid/style/{assembly,draw}/`；③ `--plot-margin`
   按百分比（默认四边 1.2%、累积、裸值取默认、显式也按百分比）；④ `<text>` 字号随画布放缩（只缩文字，
   图形/转曲不动）；⑤ 输出三种 `<g>`（`svg_grid-panelN`/`labelsN`/`cellN`）与 XML 缩进；⑥ 白底 rect 保留。
-  `docs/nh-figure` 由用户维护、只读。**R1–R67 已入账**（`round-data/R3…R67`）。
+  `docs/nh-figure` 由用户维护、只读。**R1–R69 已入账**（`round-data/R3…R69`）。
 - **主库 `src/`**：纯 SVG 组图器。支持图元 `circle/ellipse/rect/line/polyline/polygon/path/image/text/tspan`
   + `stroke-width` + `rotate(a,x,y)`；布局 cowplot 式（`--height` 可省、`--rel-*` 倍数、省略按面板纵横比、
   `--input none` 垫片、`rel_*` fail-closed）；`--normalize-input-max-side` 归一化；`convert/` 自 R42 起是
-  `src/convert/` 模块。**测试 822 项**（507 lib + 62 main + 253 selftest）全绿，`fmt`/`clippy -D warnings` 干净。
+  `src/convert/` 模块。**测试 840 项**（507 lib + 73 main + 260 selftest）全绿，`fmt`/`clippy -D warnings` 干净。
 - **`doctor` 全量**：**57 pass / 0 fail / 1 skip**（`matplotlib/mathtext` 按 MANIFEST 计 SKIP）。
 - **告警 W1–W10**：W1–W6/W9 非致命、默认静音（`--verbose` 展开，退出码与产物字节不变）；W7（值被原文
   保留）与 W10（含文字转曲）默认出声（W10 可 `--traced-text=off` 静默）；**W3 rc=2、W8 rc=3** 不写产物
@@ -20,10 +20,11 @@
   判据，`convert --report-traced`；`plot-grid` 默认 W10 一行、`--verbose` 逐候选，不改 `data-scale`/产物字节。
 - **成品交付前检查**：`scripts/check_deliverable.py`（死白带/外框 2px 墨迹）。**文档**：`docs/general-figure-guide/`
   规范源（首选 `02a`、回退 `02b`），两副本 `diff -r` 须为空；`INSTRUCTIONS.md` 用户手写只读；HARNESS 两件套
-  = 本文件 + `ARCHITECTURE.md` + `ARCHITECTURE/`，不设 `DECISIONS.md`。**账本**：`pitfalls-manager`，R1–R68，
+  = 本文件 + `ARCHITECTURE.md` + `ARCHITECTURE/`，不设 `DECISIONS.md`。**账本**：`pitfalls-manager`，R1–R69，
   `link` 组 L1–L69；锚点 `[tools/svg_grid, monorepo]`。
 - **发布/安装**：`v0.1.0` 已发布（`c7246e3`）；`install.sh`/`install.ps1` 只装预编译二进制；源码安装器
-  `scripts/install-from-source.sh` 编译 + 二进制 + 语料 + 字体（后续需加默认 style 同步）；两条安装器都不装 skill。
+  `scripts/install-from-source.sh` 编译 + 二进制 + 语料 + 字体 + 默认风格（`--no-styles`/`--check`）；网络 `install.sh`/`install.ps1`
+  二进制 + 从 main raw 下载两默认风格；两条安装器都不装 skill。
 - **git**：独立仓 `tools/svg_grid/.git`，remote `github.com/nihaoWX/svg_grid`；根仓库忽略 `tools/`。
 
 # Completed
@@ -33,6 +34,9 @@
 - 2026-12-20 **R68 清除隐藏面板盒**：产物不再发 `<rect data-panel-box="main">`；面板几何 `geom.rs`
   回退画布盒；`plan.rs` 自动 convert 改协议标记（`has_grid_cells`/`has_data_scale`/老盒兼容）、幂等；
   `convert/pipeline.rs` 兼容去盒/半成品 fail-closed；`self_check.rs` 要求 0 盒；测试 816→822。
+- 2026-12-21 **R69 `style` 子命令 + 安装器默认风格**：`src/cli/style.rs`（list/view/frontmatter/rc=2 坏 md 仍列合规项）；
+  `install-from-source.sh` 同步/copy 默认风格 + `--no-styles`/`--check`；`install.sh`/`install.ps1` raw 下载 + 临时文件原子写；
+  测试 822→840（11 单测 + 7 selftest）；两副本/账本/文档同步。
 - 2026-11-29 **文字转曲检测 + W10**：`src/convert/traced.rs`（high/medium、形状聚类、可选 cap-height 佐证）
   与 `convert --report-traced`；`plot-grid` 默认 W10 一行、`--verbose` 逐候选与处置策略、`--traced-text=off`
   静默；原始夹具 15/24/17/11/21；不改渲染与产物字节。测试 789→815。
@@ -71,7 +75,7 @@
 
 # In Progress
 
-- **R69**：`svg_grid style` 子命令（`--list-assembly-style/--list-draw-style/--view-assembly-style <name>/--view-draw-style <name>`，读数据根 `svg_grid/style/{assembly,draw}/*.md`）与安装器同步默认风格（`install-from-source.sh`/`install.sh`）。
+- **R70**：`--plot-margin` 改为画布长宽百分比（默认四边 1.2%、累积、裸值取默认、显式同比例；`--height` 省略时上下边百分比需联立求解）。
 
 # Known Issues
 
@@ -114,8 +118,8 @@
 
 # Next Steps
 
-1. **新会话先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。R69 落盘后独立验收 + 对抗评审。
-2. 后续轮次（用户 2026-12-20 需求）：R69 `style` 子命令 + 源码安装同步默认风格；R70 `--plot-margin` 百分比；
+1. **新会话先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。R70 落盘后独立验收 + 对抗评审。
+2. 后续轮次（用户 2026-12-20 需求）：R70 `--plot-margin` 百分比；
    R71 `<text>` 字号随缩放（契约/告警/文档/测试）；R72 三种 `<g>` id + 缩进 + 组合复用识别；R73 门禁修复
    （`PROGRESS.md`/`02a` ≤20000、`src/convert/traced.rs` 拆文件、两副本同步）。
 3. **每轮走同一条链**：动手前 `query <要改位置> --repo <本工具目录>` → 修 → `record` 入账 → 删驱动报告 →

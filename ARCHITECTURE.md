@@ -60,16 +60,16 @@
 | `--height` 可省（`auto`），且**该值即输出画布**——不做"逻辑尺寸 ≠ 输出尺寸"的分裂 | 用户要求"**输入什么就输出什么**"；双义的参数只会让 agent 困惑 | `ARCHITECTURE/layout.md` §1 |
 | **面板在出图端就按目标格子尺寸绘制**；组图端只做纯坐标搬运 | 协议永不缩放 `font-size` ⇒ 组图后文字相对大小 = 设计相对大小 ÷ `s`（S22 实测 `s=4.8` 时只剩 13–21%，不可读） | `layout.md` §4 |
 | 字形 / paint **由转换器按 paint 语义定型**（不再推给调用方）；paint 继承仍由渲染器负责 | 要求每个面板脚本自带规避，等于把同一段代码复制到每个调用方；而"按几何闭合性判形态"正是字形孔被填实、文字被判成描边的根因 | `ARCHITECTURE/convert.md` §3 |
-| resvg **必须启用 `raster-images`**；不重新引入已回退的 compose 管线，也不加 `image`/`png` 直接依赖 | 缺该 feature 时 resvg 在该分支**直接放弃解码**（只打一条 `log::warn!`）⇒ 成品 PNG 里内嵌的 `<image>` **静默变白** | `Cargo.toml`；`ARCHITECTURE/convert.md` |
+| resvg **必须启用 `raster-images`**；不重新引入已回退的 compose 管线，也不加 `image`/`png` 直接依赖 | 缺该 feature 时 resvg 在该分支**直接放弃解码**（只打一条 `log::warn!`）⇒ 成品 PNG 里内嵌的 `<image>` **静默变白** | `Cargo.toml`；`convert.md` |
 | **体积口径 + 入口薄**：每个文件 ≤ 20 KB（20000 B 从严）；`lib.rs`/`main.rs`/薄壳脚本只做声明、再导出、调用；拆分**用 `mod` 不用 `include!`** | 大到要整份载入就不可用；`include!` 会让文件脱离 rustfmt 门禁、且 `cargo fmt` **谎报干净**（实测） | 跨领域约定 #1 |
 | **skill 是成品，只写"现在该怎么做"**；告警属分支 ⇒ 写进代码、真触发时由 stderr 返回 | 用户规则：变更叙述是 git 的活，写进 skill 只会让它膨胀；告警的种类会随实现变 | 用户期望 #7；`ARCHITECTURE/general-figure-guide.md` |
 | **指南规范源 = `tools/svg_grid/docs/general-figure-guide/`**；`tools/manuscripts_skills/` 那份是复制件 | 用户 2026-09-28 裁决：只在这边维护，改完用 `rsync -a --delete` 覆盖过去（`diff -r` 必须为空） | `ARCHITECTURE/general-figure-guide.md` §3 |
 | 账本 / round-data 的读写契约：`record` 时 `--repo` 必须显式给、改名/移动/拆分后 `link`、复发轮必留可跑证据 | 见 `tools/pitfalls-manager`（工具）；账本由它管理、按项目目录定位（**不写具体位置**） | 跨领域约定 #4 |
-| **字体来源唯一 = `fontlib/`**（代码里没有 `load_system_fonts`，resvg 的 `system-fonts` feature 已去掉）；面板字母默认族 **Arial**；缺族 W8、空库 fail-closed | 同一份资产换台机器/CI 就会出现方字与换行差异；更要紧的是族名写错会**静默回退**（实测：不存在的族名与 `serif` 逐像素相同、无任何告警） | 用户期望；`ARCHITECTURE/fonts.md` |
-| **改完代码必须重跑 `scripts/install-from-source.sh`**；发布走 tag → workflow | 命令以 `~/.local/bin` release 副本为准，字体/语料进数据根；预编译与源码是两条路 | `ARCHITECTURE/install.md` |
+| **字体来源唯一 = `fontlib/`**（代码里没有 `load_system_fonts`，resvg 的 `system-fonts` feature 已去掉）；面板字母默认族 **Arial**；缺族 W8、空库 fail-closed | 同一份资产换台机器/CI 就会出现方字与换行差异；更要紧的是族名写错会**静默回退**（实测：不存在的族名与 `serif` 逐像素相同、无任何告警） | 用户期望；`fonts.md` |
+| **改完代码必须重跑 `scripts/install-from-source.sh`**；发布走 tag → workflow | 命令以 `~/.local/bin` release 副本为准，字体/语料/默认风格进数据根；预编译（二进制+风格）与源码（+语料+字体）是两条路 | `ARCHITECTURE/install.md` |
 | **CLI 契约**：退出码分档 0/1/2/3；`-h/--help` 在取值前特判（stdout、rc=0）；帮助文本覆盖全部 flag；用户输入只走 `Result`，不许 panic | panic（`rc=101`）会被调用方读成"工具坏了"；`--help` 坏了会逼着把参数语义抄进 skill | `ARCHITECTURE/cli.md` |
 | **测试语料 = 真实绘图包的产物**（ggplot2 / matplotlib / seaborn，按图型穷举），不用手写 SVG；**`doctor` 是默认回归入口** | 手写 SVG 只能覆盖"我们想到的"；真实语料抓到了 paint server 被丢弃这类只有"看墨水/看悬空引用"才能发现的缺陷 | `ARCHITECTURE/testing.md` |
-| **告警里必须有"引用完整性"这一关（W9）**：`url(#x)` 的 `x` 不在定义集里 ⇒ 出声 | 结构性丢失（defs 被丢、id 被改名）不会让 rc 变非零，只有把"定义集 vs 引用集"对一遍才看得见 | `ARCHITECTURE/warnings.md`、`round-data/R16` |
+| **告警里必须有"引用完整性"这一关（W9）**：`url(#x)` 的 `x` 不在定义集里 ⇒ 出声 | 结构性丢失（defs 被丢、id 被改名）不会让 rc 变非零，只有把"定义集 vs 引用集"对一遍才看得见 | `warnings.md`、`round-data/R16` |
 
 # Structure
 
@@ -78,10 +78,10 @@
 ```
 tools/svg_grid/
 ├── Cargo.toml / Cargo.lock     # 主库 crate
-├── install.sh / install.ps1 / .github/workflows/release.yml  # 网络安装器（仅二进制）+ 发布 workflow
+├── install.sh / install.ps1 / .github/workflows/release.yml  # 网络安装器（二进制+默认风格）+ 发布 workflow
 ├── INSTRUCTIONS.md             # **用户手写、只由用户改**：产品概念 / 期望用法 / 目录规划（与其余文件冲突时以它为准）
 ├── ARCHITECTURE.md             # 本文件：定义 + 已定型的决定 + 布局 + 跨领域约定 + ARCHITECTURE/ 索引
-├── ARCHITECTURE/               # 机制细节，一个子项一份（见下表；每个文件 ≤ 20 KB）
+├── ARCHITECTURE/               # 机制细节，一个子项一份（见下表；每份 ≤ 20 KB）
 │   ├── tag-protocol.md         # 输入契约、图元、与 convert 的分界原则、<path> 保真边界
 │   ├── layout.md               # 布局语义、几何约束、设计参照（R plot_grid 对齐表）
 │   ├── convert.md              # 翻译手段、fail-closed 清单、<path> 出形态决策表、幂等
@@ -133,9 +133,9 @@ tools/svg_grid/
 | `ARCHITECTURE/layout.md` | 布局语义（`--height` 可省、`rel_*` 倍数、字母带、垫片）、几何约束、`s`/字号、**设计参照与对齐表** | 调版面、判断"该不该手算某个值"、核对与 R 的偏差 |
 | `ARCHITECTURE/convert.md` | 翻译手段、仍 fail-closed 的构造、**`<path>` 出形态决策表**、幂等语义、方言兼容性 | 动 `src/convert/`、遇到新方言、判断某构造成不成 |
 | `ARCHITECTURE/warnings.md` | 告警怎么写（三要素/聚合/非致命/英文）、判据取向与容差理由、**W1–W7 表**、**与 skill 的配合契约** | 加/改告警、写指南里的"读 stderr"那句、判断某情形该不该出声 |
-| `ARCHITECTURE/fonts.md` | 字体来源唯一 = `fontlib/`、默认族 Arial、`--label-fontfamily` / `--font-dir` / `--list-fonts`、**W8**、空库 fail-closed、`fontlib/` 成员 | 动字体、加/改字体告警、换机器补字体、判断某族名为啥不生效 |
-| `ARCHITECTURE/cli.md` | 子命令与参数面、**退出码分档**、`--help` 契约、**字体目录的运行时解析顺序**、CLI 单测要求 | 加/改参数、改退出码、改帮助文本、改字体目录解析 |
-| `ARCHITECTURE/install.md` | 两条安装路径（网络预编译 / 源码编译+语料/字体）、资产名与 SHA256SUMS、`--check`/`--dry-run`、为何字体/语料/skill 不进 release、开发后怎么重装 | 改安装/发布、换机器 |
+| `ARCHITECTURE/fonts.md` | 字体来源唯一 = `fontlib/`、默认族 Arial、`--label-fontfamily`/`--font-dir`/`--list-fonts`、**W8**、空库 fail-closed、`fontlib/` 成员 | 动字体、加/改字体告警、换机器补字体、判断某族名为啥不生效 |
+| `cli.md` | 子命令与参数面、**退出码分档**、`--help` 契约、**字体目录的运行时解析顺序**、CLI 单测要求 | 加/改参数、改退出码、改帮助文本、改字体目录解析 |
+| `ARCHITECTURE/install.md` | 两条安装路径（网络预编译 / 源码编译+语料/字体）、资产名与 SHA256SUMS、`--check`/`--dry-run`、为何字体/语料/skill 不进 release、开发后怎么重装 | 改安装/发布 |
 | `ARCHITECTURE/testing.md` | fixture 语料库（ggplot2 / matplotlib 生成、按图型穷举）+ `MANIFEST` 字段 + **`doctor` 的判据与输出** | 加 fixture、改自检判据、判断某图型没被覆盖 |
 | `ARCHITECTURE/check-deliverable.md` | 两条检查的判据与为什么、"无裁切"由谁承担、不覆盖什么、与 vision 的分工 | 改判据脚本、解释"为什么这条没抓出来" |
 | `ARCHITECTURE/general-figure-guide.md` | skill 的写作规则（只写现状/不列告警/薄入口）、**各部分 owner 划分**、规范源与复制件 | 改这个 skill 的任何文件之前 |
