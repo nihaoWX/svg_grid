@@ -16,7 +16,7 @@
 - 5个散图经典例子1：A, B, C, D, E。A和B和C横向组合为AB组合图，然后D，E横向组合为DE组合图，然后ABC和DE上下组合形成ABCDE(共5格无NULL)最终5散图的组图结果。 
 - 5个散图经典例子2：A, B, C, D, E。A和B和C横向组合为ABC组合图，然后D，E，NULL横向组合为DE组合图，然后ABC和DE上下组合形成ABCDE(共6格有NULL)最终5散图的组图结果。
 
-# 网格组图/组合图的定义，subcommand`plot-grid`各参数行为
+# 网格组图/组合图的定义
 
 ## 散图的顺序
 
@@ -35,6 +35,14 @@
 
 - `svg_grid plot-grid`允许组已经被组过的图（组合图）：例如散图A和B已经组成了一个整体AB，那么它将被视为一个整体，整体的意思就是它被视为单个图，允许与其他图组合。
 
+# svg_grid对各种元素的行为
+
+svg里大致分为两类元素，`<text>`和图形（非`<text>`）
+- `<text>`的大小随svg被放缩变化：比如一个svg本身里面的`<text>`给一个矩形完美覆盖，这个矩形视觉上占的面积是整个画布面积的0.0144%(这个值只是举一个例子)，那么整个svg被放缩后它应该还是保持差不多的视觉效果，也就是仍然是0.0144%左右。不过实际上至于svg_grid代码层面要不要模拟这个矩形，看实际情况，因为`<text>`的大小参数给的是`font-size`，如果画布本身和`font-size`固定比值可以做到视觉效果差不多，那就直接这样做而不用模拟矩形。
+- 图形：这个不用说，目前svg_grid做得很好，就是随svg本身放缩。
+
+# subcommand `plot-grid`各参数行为
+
 ## --labels
 
 - `--labels`作用对象是`svg_grid`眼里的单个图：`svg_grid`眼里的单个图意思就是，如果现在是A, B, C三个散图在一次`plot-grid`里，那么A，B，C就算单个图，如果现在是AB组合图，B，C，DE组合图四个图组合，那么AB组合图和DE组合图，B，C就是`svg_grid`眼里的单个图。
@@ -43,8 +51,8 @@
 
 ## --plot-margin
 
-- `--plot-margin`默认就24即可
-- `--plot-margin`允许累积有利于灵活：比如还是`5个散图经典例子1`，组ABC组合图的时候给一个宽一点的，最终ABC和DE组合的时候再给一次，那么最终的ABCDE视觉上就是ABC组合图会有一圈比DE更宽的白边。
+- `--plot-margin`跟百分比而不是硬值。比如默认是4边都1.2%，意思就是假设最后组出来的大图的width是4000，height是2000，那么就左右两边的白边留`4000*0.012=48`, 上下两边`2000*0.012=24`。当指定左右上下时那就同理计算即可。
+- `--plot-margin`允许累积有利于灵活：比如还是`5个散图经典例子1`，组ABC组合图的时候给一个宽一点的，最终ABC和DE组合的时候再给一次，那么最终的ABCDE视觉上就是ABC组合图会有一圈比DE更宽的白边。允许积累怎么理解，比如说上一次加的`--plot-margin`，这里的margin和panel本身已经是图的一部分了，本次的`-plot-margin`在它之上继续算。比如说上一次是1.2%，width给的是2000，那么这个2000内部已经含了`24pt`的margin了，然后再把这个2000的图又和其他的组一遍，这一次给width2000，那么又增加1.2%的margin，那么最终视觉上会发现共有`48pt`的margin.
 - `--plot-margin`添加时机影响参照和可调节性：其实和`--labels`一样，还是`5个散图经典例子1`，ABC组合图的margin只能在组A+B+C的时候调节（在组谁就以谁为参照），在组ABC+DE的时候不可调节ABC的margin，只能调节ABCDE整体的margin。
 
 ## `--ncol/nrow`
@@ -100,9 +108,25 @@ description: xxx
 
 直接全量返回对应名称的md的内容
 
-## `--add-assembly-style <path>`/`--add-draw-style <path>`
+## 怎么增改删style
 
-直接输入一个md的路径，然后会把这个md复制到数据根的`assembly/`或`draw/`，同时检查md格式是否符合要求，不符合就拒绝。
+增加就直接把md放到数据根的`assembly/`或`draw/`，修改也是直接修改，删除也是直接删，做完上述增/改/删后再运行`--list-assembly-style`和`--list-draw-style`检查删除后的加载情况和增/改后的md格式是否符合要求。
+
+# svg_grid输出的svg内部结构
+
+## `svg_grid的3种<g>`与嵌套方式
+
+- `panel的<g>`: 对`--input`的panel单独外层套一个`<g>`，id按照input的顺序叫svg_grid-panel1, svg_grid-panel2...。
+- `--labels的<g>`: `--labels`产生的`<text>`先用`<g>`包一层，id按照`--labels`的顺序给svg_grid-labels1, svg_grid-labels2...。
+- `cell的<g>`: cell也就是网格组图概念的一个格子，它应该包住`panel的<g>`和`--labels的<g>`。同时id也是按照网格组图的左到右，上到下的顺序叫svg_grid-cell1, svg_grid-cell2...。
+
+## svg_grid输入组合图不重复嵌套`svg_grid的3种<g>`
+
+在我们的场景大概率会输入svg_grid已经组过的图，里面肯定会有`panel的<g>`和`cell的<g>`，当svg_grid识别到这些`<g>`，就直接复用即可不用重复再包一层。识别的关键就是我们前面给的id，可以看到前缀都有svg_grid。
+
+## 把svg同时当成xml, 缩进和换行本身也代表嵌套关系
+
+这个只是跟整洁性有关，有利于我的维护，2026-12-19的时候我以xml方式打开svg会发现里面的缩进和换行特别混乱，嵌套关系表达不清晰
 
 # 期望的agent组图流程
 
