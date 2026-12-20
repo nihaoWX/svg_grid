@@ -23,8 +23,8 @@ Families
      and ARCHITECTURE/cli.md + ARCHITECTURE/install.md document the style contract.
   T  teeth: pinned pre-fix artifacts (`/tmp/r69_before_bin`, the pre-fix installers)
      still lack the style subcommand / style sync, and are red against the family A/B/C
-     assertions when used through SVG_GRID_PIN_BIN / SVG_GRID_INSTALL_FROM_SOURCE /
-     SVG_GRID_INSTALL_SH.
+     assertions when used through SVG_GRID_PIN_BIN / SVG_GRID_PIN_INSTALL_FROM_SOURCE /
+     SVG_GRID_PIN_INSTALL_SH.
 
 Run: python3 docs/PITFALLS/round-data/R69/test.py
      SVG_GRID_PIN_BIN=/tmp/r69_before_bin python3 docs/PITFALLS/round-data/R69/test.py  # red
@@ -275,17 +275,22 @@ def family_b():
           and "skill:" not in out.stdout,
           "B/install never installs the skill", out.stdout[-160:])
 
-    a_dst.write_text("stale\n", encoding="utf-8")
-    out = run_source_script(script, home, ["--no-build", "--no-fixtures", "--no-fonts",
-                                           "--prefix", str(prefix)], fake)
-    check(out.returncode == 0 and a_dst.read_bytes() == ASSEMBLY_SRC.read_bytes(),
-          "B/re-run overwrites a modified default style", out.returncode)
+    if a_dst.is_file() and d_dst.is_file():
+        a_dst.write_text("stale\n", encoding="utf-8")
+        out = run_source_script(script, home, ["--no-build", "--no-fixtures", "--no-fonts",
+                                               "--prefix", str(prefix)], fake)
+        check(out.returncode == 0 and a_dst.read_bytes() == ASSEMBLY_SRC.read_bytes(),
+              "B/re-run overwrites a modified default style", out.returncode)
+    else:
+        check(False, "B/re-run overwrites a modified default style",
+              ("no default styles installed; skipping rewrite", out.returncode))
 
     out = run_source_script(script, home, ["--check", "--no-fixtures", "--no-fonts", "--prefix", str(prefix)], fake)
     check(out.returncode == 0 and "OK: styles" in out.stdout and "skill" not in out.stdout,
           "B/--check OK reports styles and no skill", (out.returncode, out.stdout[-160:]))
 
-    d_dst.unlink()
+    if d_dst.is_file():
+        d_dst.unlink()
     out = run_source_script(script, home, ["--check", "--no-fixtures", "--no-fonts", "--prefix", str(prefix)], fake)
     check(out.returncode == 2
           and ("FAIL: default draw style at %s is missing" % d_dst) in out.stdout
