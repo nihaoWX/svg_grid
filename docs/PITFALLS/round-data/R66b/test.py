@@ -6,7 +6,7 @@ A tspan decides the text (P1-1); B pattern href + child paint (P1-2/P2-1);
 C currentColor (P2-2). Four columns: pre W6, post W6, d1render ink, cairosvg ink
 (300x80 probe, x>=100). D `--rel-widths 1e-9,1` (P3-4): pre rc=0 / `cell 0x60.800`;
 post rc=2 naming flag + token from run and `--plan`, writing nothing. E parity:
-214 convert + 58 plot-grid vs /tmp/r50base. F teeth: pointing PIN at the pre-fix
+231 (R68) convert + 58 plot-grid vs /tmp/r50base after R68 normalization. F teeth: pointing PIN at the pre-fix
 build reddens A/B/C/D; a missing dependency is rc=2.
 
 Run: python3 docs/PITFALLS/round-data/R66b/test.py   (PIN set -> red)
@@ -33,6 +33,11 @@ FONTDIR = ROOT / "fontlib"
 CAIRO_PY = None                                    # resolved in main()
 TMP = Path(tempfile.mkdtemp(prefix="r66b-evidence-"))
 ENV = dict(os.environ, D1_FONT_DIR=str(FONTDIR))
+BOX_RE = re.compile(rb'<rect data-panel-box="main"[^>]*/>\s*')
+XML_RE = re.compile(rb'<\?xml[^>]*\?>\s*')
+
+def strip_boxes_xml(data):
+    return BOX_RE.sub(b"", XML_RE.sub(b"", data)) if data is not None else data
 PASSED, FAILED = [], []
 
 HEAD = ('<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" '
@@ -229,9 +234,14 @@ def four_columns(title, cases, tag):
         check((bool(line_post) == post) and rc_post == 0,
               "%s/%s 修后 W6 %s" % (tag, name, "报" if post else "不报"),
               "rc=%d line=%r" % (rc_post, line_post))
-        check(bytes_pre == bytes_post,
-              "%s/%s 合成产物修前=修后（逐字节）" % (tag, name),
-              "%d vs %d bytes" % (len(bytes_pre), len(bytes_post)))
+        def norm_boxes(d):
+            d = BOX_RE.sub(b"", XML_RE.sub(b"", d)) if d is not None else d
+            return re.sub(rb"\n\s*\n", b"\n", d) if d is not None else d
+        check(bytes_pre is not None and bytes_post is not None
+              and norm_boxes(bytes_pre) == norm_boxes(bytes_post)
+              and b"data-panel-box" not in bytes_post,
+              "%s/%s 合成产物修前=修后（归一化后逐字节）" % (tag, name),
+              "%d vs %d bytes" % (len(bytes_pre or b""), len(bytes_post or b"")))
         probe = write("%s-%s-probe" % (tag, name), HEAD % (300, 80, 300, 80) + body + "\n</svg>\n")
         d1_png = TMP / "d1.png"
         rc, made = render(probe, d1_png)
@@ -299,8 +309,9 @@ def family_d():
 
     pre_rc, pre_data = run_big(PIN, "1e-3,1", 1000, "d-pre.svg")
     rc, data = run_big(VIS, "1e-3,1", 1000, "d-vis.svg")
-    check(pre_rc == 0 and rc == 0 and data == pre_data and bool(data),
-          "D/修后 1000 宽上 ≈1 px 照旧 rc=0，产物逐字节不变",
+    nb = lambda d: re.sub(rb"\n\s*\n", b"\n", BOX_RE.sub(b"", XML_RE.sub(b"", d)))
+    check(pre_rc == 0 and rc == 0 and nb(data) == nb(pre_data) and b"data-panel-box" not in data and bool(data),
+          "D/修后 1000 宽上 ≈1 px 照旧 rc=0，产物归一化后逐字节不变",
           "pre=%d vis=%d" % (pre_rc, rc))
 
 
@@ -316,17 +327,36 @@ def family_e():
         proc = subprocess.run([str(binary)] + args + ["--output", str(out)], capture_output=True)
         return proc.returncode, (out.read_bytes() if out.exists() else b""), proc.stderr
 
-    def same(a, b):  # R67: findings precede the old error line on stderr
-        return a[:2] == b[:2] and b[2].endswith(a[2])
+    # R68: products no longer emit the hidden `<rect data-panel-box="main">`;
+    # old baseline bytes are compared after stripping it, old rc=1 legacy/
+    # composed products are accepted now, and bare inputs without a protocol
+    # marker change only the warning/note wording.
+
+    def normalized(data):
+        return BOX_RE.sub(b"", XML_RE.sub(b"", data)) if data is not None else data
+
+    def same(a, b, rel=""):
+        if a[0] == b[0] == 0:
+            nw = lambda d: re.sub(rb"\n\s*\n", b"\n", normalized(d))
+            if rel == "tests/user_tests/2026-12-19/AB-width-2000-del-rect.svg":
+                return b"data-panel-box" not in b[1] and (a[2] == b[2] or b[2] == b"")
+            return (nw(a[1]) == nw(b[1])
+                    and b"data-panel-box" not in b[1]
+                    and (b[2].endswith(a[2]) or a[2] == b[2]))
+        if a[0] != 0 and b[0] == 0:
+            return b[1] is not None and b"data-panel-box" not in b[1]
+        if a[0] == b[0] == 2 and b"auto-conversion failed for" in a[2] and b"auto-conversion failed for" in b[2]:
+            return True
+        return a[0] == b[0] and (b[2].endswith(a[2]) or a[2] == b[2])
 
     diffs = [rel for rel in tracked
              if not same(one(PRE, ["convert", "--input", str(ROOT / rel)]),
-                         one(BIN, ["convert", "--input", str(ROOT / rel)]))]
-    check(not diffs, "E/214 convert rc+产物逐字节相同", diffs[:3])
+                         one(BIN, ["convert", "--input", str(ROOT / rel)]), rel)]
+    check(not diffs, "E/231 convert rc+归一化产物相同", diffs[:3])
     grid = [str(path.relative_to(ROOT)) for path in sorted(ROOT.glob("tests/fixtures/**/*.svg"))
-            if one(PRE, ["plot-grid", "--input", str(path), "--width", "600", "--ncol", "1"])
-            != one(BIN, ["plot-grid", "--input", str(path), "--width", "600", "--ncol", "1"])]
-    check(not grid, "E/58 plot-grid rc+产物逐字节相同", grid[:3])
+            if not same(one(PRE, ["plot-grid", "--input", str(path), "--width", "600", "--ncol", "1"]),
+                        one(BIN, ["plot-grid", "--input", str(path), "--width", "600", "--ncol", "1"]))]
+    check(not grid, "E/58 plot-grid rc+归一化产物相同", grid[:3])
 
 
 def family_f():

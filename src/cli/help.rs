@@ -7,9 +7,11 @@
 pub(crate) const HELP: &str = "\
 svg_grid — compose SVG panels into one grid figure.
 
-Each panel must carry the tag protocol: a `<rect data-panel-box=\"main\" .../>` outlining
-the panel and `data-scale` groups marking how geometry follows the cell (panel geometry
-scales, text size / marker size / stroke width do not).
+Each panel carries the tag protocol: `data-scale` groups mark how geometry follows the cell
+(panel geometry scales, text size / marker size / stroke width do not). The panel geometry
+defaults to the canvas box (viewBox, else root width/height); a legacy
+`<rect data-panel-box=\"main\" .../>` is accepted as compatibility input and stripped from
+every product.
 
 usage:
   svg_grid plot-grid --input A.svg [--input B.svg ...] --output OUT.svg [options] [--traced-text off]

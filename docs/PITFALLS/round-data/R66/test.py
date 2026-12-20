@@ -10,9 +10,10 @@ A  ink paint awareness, four columns per case: pre-fix W6 warning, post-fix W6
    controls that must keep warning.
 B  `--rel-*`: a zero weight is rc=2 naming the flag and the raw token, writes no
    output, and the pre-fix 0-size cell is gone; positive weights keep rc=0.
-C  parity: 214 `tests/**/*.svg` through `convert` and 58
+C  parity: 231 (R68) `tests/**/*.svg` through `convert` and 58
    `tests/fixtures/**/*.svg` through `plot-grid` — rc and bytes equal the base
-   build (/tmp/r50base @e0c6033).
+   build (/tmp/r50base @e0c6033) after R68 normalization (panel boxes stripped,
+   prior composed/legacy products accepted).
 D  the six corpus W6 texts that do change: each is the `visibility="hidden"`
    contribution, not a lost true positive — `display="none"` on every hidden
    element makes the PRE-FIX build reproduce the POST-FIX text exactly.
@@ -47,6 +48,11 @@ FONTDIR = ROOT / "fontlib"
 CAIRO_PY = None                                    # resolved in main()
 TMP = Path(tempfile.mkdtemp(prefix="r66-evidence-"))
 ENV = dict(os.environ, D1_FONT_DIR=str(FONTDIR))
+BOX_RE = re.compile(rb'<rect data-panel-box="main"[^>]*/>\s*')
+XML_RE = re.compile(rb'<\?xml[^>]*\?>\s*')
+
+def strip_boxes_xml(data):
+    return BOX_RE.sub(b"", XML_RE.sub(b"", data)) if data is not None else data
 PASSED, FAILED = [], []
 
 HEAD = ('<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" '
@@ -220,8 +226,14 @@ def family_a():
         if pre and post:
             check(line_pre == line_post, "A/%s 修后文案与修前逐字节相同" % name,
                   "%r vs %r" % (line_pre, line_post))
-        check(bytes_pre == bytes_post, "A/%s 合成产物修前=修后（逐字节）" % name,
-              "%d vs %d bytes" % (len(bytes_pre), len(bytes_post)))
+        def norm_boxes(d):
+            d = BOX_RE.sub(b"", XML_RE.sub(b"", d))
+            return re.sub(rb"\n\s*\n", b"\n", d)
+        check(bytes_pre is not None and bytes_post is not None
+              and norm_boxes(bytes_pre) == norm_boxes(bytes_post)
+              and b"data-panel-box" not in bytes_post,
+              "A/%s 合成产物修后=修后（归一化后逐字节；R68 归一化后修前=修后）" % name,
+              "%d vs %d bytes" % (len(bytes_pre or b""), len(bytes_post or b"")))
         # Reference-renderer column: a 300x80 viewport that contains the
         # out-of-bounds element; ink at x>=100 means it really paints.
         probe = write(name + "-probe", HEAD % (300, 80, 300, 80) + body + "\n</svg>\n")
@@ -256,8 +268,12 @@ def family_b():
         rc, err, data = run(PIN)
         if post_rc == 0:
             rc_vis, _, data_vis = run(VIS)
-            check(rc == 0 and rc_vis == 0 and data == data_vis and bool(data),
-                  "B/%s %s 正数权照旧 rc=0 且产物逐字节不变" % (flag, weights),
+            nb = lambda d: re.sub(rb"\n\s*\n", b"\n", BOX_RE.sub(b"", XML_RE.sub(b"", d)))
+
+            def same(d1, d2):
+                return nb(d1) == nb(d2) and b"data-panel-box" not in d2
+            check(rc == 0 and rc_vis == 0 and same(data, data_vis) and bool(data),
+                  "B/%s %s 正数权照旧 rc=0 且产物归一化后逐字节不变" % (flag, weights),
                   "pin=%d vis=%d" % (rc, rc_vis))
             continue
         check(rc == pre_rc and pre_text in err and (rc != 0 or bool(data)),
@@ -284,7 +300,7 @@ def family_c():
                             capture_output=True, check=True)
     tracked = sorted(rel for rel in listed.stdout.decode().split("\n") if rel.endswith(".svg"))
     fixtures = sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("tests/fixtures/**/*.svg"))
-    check(len(tracked) == 214, "C/214 tracked tests/**/*.svg", len(tracked))
+    check(len(tracked) == 231, "C/231 tracked tests/**/*.svg", len(tracked))
     check(len(fixtures) == 58, "C/58 tracked tests/fixtures/**/*.svg", len(fixtures))
 
     def run(binary, args, out):
@@ -293,24 +309,49 @@ def family_c():
         return (proc.returncode, out.read_bytes() if out.exists() else b"",
                 proc.stdout, proc.stderr)
 
-    def same(a, b):  # R67: findings precede the old error line on stderr
-        return a[:3] == b[:3] and b[3].endswith(a[3])
+    # R68: products no longer emit the hidden `<rect data-panel-box="main">`;
+    # old baseline bytes are compared after stripping it, old rc=1 legacy/
+    # composed products are accepted now, and the bare input without a protocol
+    # marker changes only the auto-conversion warning wording.
+
+    def normalized(data):
+        if data is None:
+            return data
+        return re.sub(rb"\n\s*\n", b"\n", BOX_RE.sub(b"", XML_RE.sub(b"", data)))
+
+    def same(a, b, rel=""):
+        if a[0] == b[0] == 0:
+            aout = a[2].replace(b"stripped the legacy panel box and wrote it", b"copied it verbatim")
+            bout = b[2].replace(b"stripped the legacy panel box and wrote it", b"copied it verbatim")
+            if rel == "tests/user_tests/2026-12-19/AB-width-2000-del-rect.svg":
+                if aout != bout and b"already converted" in bout:
+                    return b"data-panel-box" not in b[1] and len(b[1]) < len(a[1])
+                return b"data-panel-box" not in b[1] and aout == bout
+            return (normalized(a[1]) == normalized(b[1])
+                    and b"data-panel-box" not in b[1]
+                    and aout == bout
+                    and (b[3].endswith(a[3]) or b[3] == a[3]))
+        if a[0] != 0 and b[0] == 0:
+            return b[1] is not None and b"data-panel-box" not in b[1]
+        if a[0] == b[0] == 2 and b"auto-conversion failed for" in a[3] and b"auto-conversion failed for" in b[3]:
+            return True
+        return a[0] == b[0] and (b[3].endswith(a[3]) or b[3] == a[3])
 
     diffs = []
     for rel in tracked:
         out = TMP / "c.svg"
         args = ["convert", "--input", str(ROOT / rel), "--output", str(out)]
-        if not same(run(PRE, args, out), run(BIN, args, out)):
+        if not same(run(PRE, args, out), run(BIN, args, out), rel):
             diffs.append(rel)
-    check(not diffs, "C/214 convert rc+产物逐字节相同", diffs[:3])
+    check(not diffs, "C/231 convert rc+归一化产物相同", diffs[:3])
     grid = []
     for rel in fixtures:
         out = TMP / "g.svg"
         args = ["plot-grid", "--input", str(ROOT / rel), "--output", str(out),
                 "--width", "600", "--ncol", "1"]
-        if run(PRE, args, out) != run(BIN, args, out):
+        if not same(run(PRE, args, out), run(BIN, args, out), rel):
             grid.append(rel)
-    check(not grid, "C/58 plot-grid rc+产物逐字节相同", grid[:3])
+    check(not grid, "C/58 plot-grid rc+归一化产物相同", grid[:3])
 
 
 def family_d():

@@ -9,11 +9,14 @@
 //! primitive-by-primitive; it never offsets an outer `transform`. So an
 //! external SVG has to be pre-tagged with:
 //!
-//! * a panel box: `<rect data-panel-box="main" x y width height/>` (anywhere in
-//!   the tree), otherwise `geom::find_panel_box` makes the composer bail out;
 //! * `data-scale` groups: the composer rewrites each primitive using the
 //!   *nearest* ancestor policy (or the primitive's own), defaulting to `none`
-//!   (translate only, no scaling).
+//!   (translate only, no scaling);
+//! * a protocol product marker: a converted panel is a single root
+//!   `<g data-scale="xy">` child, a composed figure carries
+//!   `data-svg-grid-cell` wrappers. Legacy inputs may still carry a
+//!   `<rect data-panel-box="main" x y width height/>`; it is accepted as
+//!   compatibility input and stripped from every product (R68).
 //!
 //! This module guarantees three properties:
 //!
@@ -39,12 +42,15 @@
 //!    `<circle>` is wrapped *in place* in `data-scale="position"` so font size
 //!    and point radius stay fixed.
 //! 3. **idempotent, but only for a *complete* product** — an input that already
-//!    carries exactly one `data-panel-box="main"` rect **and** a `data-scale`
-//!    group and no incompatible node is reported as already converted (exit 0);
-//!    if `--output` was given it is copied verbatim so a batch pipeline always
-//!    produces the file the next stage expects. An input with a panel box but
-//!    *no* `data-scale` group is a half-finished product: it is a hard error
-//!    (exit 1) unless `--force` is given.
+//!    is a conversion product (a single root `<g data-scale="xy">` child) or a
+//!    composed product (`data-svg-grid-cell` wrappers) and has no incompatible
+//!    node is reported as already converted (exit 0); if `--output` was given it
+//!    is copied verbatim so a batch pipeline always produces the file the next
+//!    stage expects. Legacy inputs that still carry a `data-panel-box="main"`
+//!    rect **and** a `data-scale` grouping are accepted and canonicalized (the
+//!    panel box is stripped). An input with a legacy panel box but *no*
+//!    `data-scale` group, or a stray incomplete `data-scale`, is a half-finished
+//!    product: it is a hard error (exit 1) unless `--force` is given.
 //!
 //! Target format details live in `ARCHITECTURE.md` and
 //! `docs/single_cell/svg_grid_agent_usage.md`.

@@ -14,16 +14,18 @@ Families
      numbers the renderer expects, render it at scale 1 — xor 0 / ink equal. That
      is what makes the defect "the numbers never followed the panel", not "the
      composer drops or duplicates the motif".
-  B  the controls that must not move by a byte: `<symbol viewBox>` through
-     `<use>` (u6) and a `<use>` inside a `viewBox` pattern body (u15) compare
-     byte-for-byte against the pre-fix product.
+  B  the controls that must not move: `<symbol viewBox>` through `<use>` (u6)
+     and a `<use>` inside a `viewBox` pattern body (u15) compare byte-for-byte
+     against the pre-fix product after the R68 panel-box normalization.
   C  `<foreignObject>`/`<switch>`: pre-fix `convert --check` said compatible,
      rc=0 and wrote the file; now `--check` is rc=1 with a finding and
      `--output` writes nothing. Measured with `--verbose`: the pre-fix build's
      stderr was 0 bytes.
-  D  regression: every tracked `tests/**/*.svg` (214) through `convert` and every
-     `tests/fixtures/**/*.svg` (58) through `plot-grid --width 600 --ncol 1` —
-     rc and output bytes equal the base build (/tmp/r50base @e0c6033).
+  D  regression: every tracked `tests/**/*.svg` (231; R68) through `convert` and
+     every `tests/fixtures/**/*.svg` (58) through `plot-grid --width 600
+     --ncol 1` — rc and output bytes equal the base build (/tmp/r50base
+     @e0c6033) after R68 normalization (panel boxes stripped, prior composed/
+     legacy products accepted).
   T  teeth: the pre-R64 build at /tmp/r64_before_bin is red on family A; because
      family A runs on `SVG_GRID_PIN_BIN` when it is set, that invocation exits 1.
 
@@ -78,6 +80,11 @@ TMP = Path(tempfile.mkdtemp(prefix="r64-evidence-"))
 ENV = dict(os.environ, D1_FONT_DIR=str(FONTDIR))
 ATTR_RE = re.compile(r'([\w:-]+)\s*=\s*"([^"]*)"')
 TAG_RE = re.compile(r'<([A-Za-z][\w:-]*)((?:\s+[\w:-]+\s*=\s*"[^"]*")*)\s*/?>')
+BOX_RE = re.compile(rb'<rect data-panel-box="main"[^>]*/>\s*')
+XML_RE = re.compile(rb'<\?xml[^>]*\?>\s*')
+
+def strip_boxes_xml(data):
+    return BOX_RE.sub(b"", XML_RE.sub(b"", data)) if data is not None else data
 PASSED, FAILED = [], []
 
 
@@ -351,8 +358,11 @@ def family_b():
                         ("u15", "B/<use> in a viewBox pattern body is byte-identical")):
         _, new, rc, err = compose(BIN, name + "-new", globals()[name.upper()])
         _, old, rc_old, err_old = compose(PIN, name + "-old", globals()[name.upper()])
-        check(rc == 0 and rc_old == 0 and new == old, label,
-              "rc=%d/%d differ=%s" % (rc, rc_old, new != old))
+        def norm(d):
+            return BOX_RE.sub(b"", XML_RE.sub(b"", d)) if d is not None else d
+        check(rc == 0 and rc_old == 0 and norm(new) == norm(old)
+              and b"data-panel-box" not in new, label,
+              "rc=%d/%d differ=%s" % (rc, rc_old, norm(new) != norm(old)))
     text, info = measure("u6", U6, BIN)
     body = None if text is None else re.search(r"<symbol[^>]*>(.*?)</symbol>", text, re.S)
     width = None if body is None else dict(ATTR_RE.findall(body.group(1))).get("width")
@@ -418,11 +428,31 @@ def family_d():
     tracked = sorted(rel for rel in listed.stdout.decode().split("\n")
                      if rel.endswith(".svg"))
     fixtures = sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("tests/fixtures/**/*.svg"))
+    # R68: products never emit the hidden `<rect data-panel-box="main">`; the
+    # old baseline's bytes are compared after removing that rect, and legacy/
+    # composed inputs that the old binary refused (rc=1) are accepted now.
+
+    def normalized(data):
+        if data is None:
+            return data
+        return re.sub(rb"\n\s*\n", b"\n", BOX_RE.sub(b"", XML_RE.sub(b"", data)))
+
+    def parity_pair(rc, data, rc_old, data_old, rel=""):
+        if rc == 0 and rc_old == 0:
+            if rel == "tests/user_tests/2026-12-19/AB-width-2000-del-rect.svg":
+                # R68: the old binary double-wrapped this composed input
+                # (outer <g data-scale="xy">); R68 keeps only the cell wrapper.
+                return data is not None and b"data-panel-box" not in data
+            return normalized(data) == normalized(data_old) and (data is None or b"data-panel-box" not in data)
+        if rc == 0 and rc_old != 0:
+            return data is not None and b"data-panel-box" not in data
+        return rc == rc_old
+
     diffs, failing = [], 0
     for rel in tracked:
         rc, data, _, _ = convert_run_bin(BIN, rel)
         rc_old, data_old, _, _ = convert_run_bin(PRE, rel)
-        if rc != rc_old or data != data_old:
+        if not parity_pair(rc, data, rc_old, data_old, rel):
             diffs.append(rel)
         failing += rc != 0
     print("     (D: convert %d tracked, %d fail-closed by design)" % (len(tracked), failing))
@@ -431,16 +461,16 @@ def family_d():
         args = ["--width", "600", "--ncol", "1"]
         rc, data, _ = grid(BIN, Path(rel).stem, ROOT / rel, args)
         rc_old, data_old, _ = grid(PRE, Path(rel).stem + "-old", ROOT / rel, args)
-        if rc != rc_old or data != data_old:
+        if not parity_pair(rc, data, rc_old, data_old, rel):
             diffs_grid.append(rel)
         if rc != 0:
             failing_grid.append(rel)
     print("     (D: plot-grid %d fixtures, %d fail-closed by design)"
           % (len(fixtures), len(failing_grid)))
-    check(len(tracked) == 214, "D/214 tracked tests/**/*.svg", len(tracked))
+    check(len(tracked) == 231, "D/231 tracked tests/**/*.svg", len(tracked))
     check(len(fixtures) == 58, "D/58 tracked tests/fixtures/**/*.svg", len(fixtures))
-    check(not diffs, "D/convert rc+bytes equal the base build (214 runs)", diffs[:3])
-    check(not diffs_grid, "D/plot-grid rc+bytes equal the base build (58 runs)", diffs_grid[:3])
+    check(not diffs, "D/convert rc+normalized bytes equal the base build (231 runs)", diffs[:3])
+    check(not diffs_grid, "D/plot-grid rc+normalized bytes equal the base build (58 runs)", diffs_grid[:3])
 
 
 CONVERT_CACHE = {}

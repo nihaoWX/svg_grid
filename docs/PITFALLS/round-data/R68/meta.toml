@@ -1,0 +1,94 @@
+id = "R68"
+date = "2026-12-20"
+verdict = "修复"
+
+family = [
+  "P1（用户需求 2026-12-20）：`svg_grid convert` 与 `plot-grid` 产物发出隐藏 `<rect data-panel-box=\"main\" .../>`（根盒、convert 插入盒、组合输入残留盒）；用户指出它多余应清除（白底 `#FFFFFF` rect 保留，`clipPath` 内 rect 误读不动）。修法：删除根盒发射（src/lib.rs:262-276），组合前与 convert 路径递归 strip_panel_boxes（src/lib.rs:298、src/convert/pipeline.rs:142、src/geom.rs:70、src/convert/tag.rs:189）。",
+  "P1：面板几何定位依赖面板盒（find_panel_box 缺盒报错），没有回退画布盒。修法：src/geom.rs:97 find_panel_or_canvas_box：有盒用盒，无盒回退 find_canvas_box（viewBox 优先，否则根 width/height）；src/plan.rs:196-197 先 canvas 后 panel。全仓核验：108 tracked 文件/290 盒（108 根盒==根画布，182 嵌套盒在 data-svg-grid-cell 下）与 4 未跟踪文件/6 根盒均==画布。",
+  "P1：自动 convert 判据依赖面板盒，去盒后已转换/组合产物会被二次 convert（双重缩放）。修法：src/plan.rs:167-169 protocol_marker = has_grid_cells || has_data_scale || find_panel_box_opt；无标记才进程内 auto_convert；裸外源 SVG 仍自动 convert；src/plan.rs:180-190 转换后必须为单根 data-scale 卡片/组合/老盒之一，否则报错。",
+  "P1：convert 幂等/半成品判据与输出不变量把面板盒当必需。修法：src/convert/pipeline.rs:59-127：组合产物不二次 convert（清理残留盒）；单根 `<g data-scale=\"...\">` 幂等；老盒+data-scale 兼容接受并去盒、必要时补根 xy 后写出；带 data-scale 不完整或老盒无 data-scale 半成品不 --force 报 Incomplete（rc=1 提示 --force），--force 重建仍不去盒；src/convert/self_check.rs:14-20 要求 0 盒；src/convert/options.rs:20-28 AlreadyConverted{canvas,svg:Option<String>}；src/convert/cli.rs:192-214/348-365 写出/文案/报告去 panel box；src/convert/tag.rs:132/148/159/171/189/245 判据与去盒；src/warnings/mod.rs:169 文案；src/cli/help.rs:10-14。",
+  "P1：更新失效测试并新增 R68 覆盖（convert 输出无盒、plot-grid 输出无盒、老输入带盒接受且去掉、无盒已转换输入幂等不重转、无盒裸 SVG 自动 convert、组合产物再次组合幂等正确）：tests/selftest/convert_cli/r68.rs:10 三条、tests/selftest/compose/r68.rs:12 一条、tests/selftest/autoconvert/mod.rs 两条（+6）；总测试 816=507+62+247 → 822=507+62+253；fmt/clippy 全绿。",
+  "P1：新增 R68 证据（docs/PITFALLS/round-data/R68/test.py 37 checks，A/B/C/D/T；修前二进制 /tmp/r68_before_bin 24 pass/13 fail rc=1；缺二进制 rc=2）；旧证据输出断言更新：R18/R29/R30/R32/R3/R57/R64b/R67/R63/R64/R65/R66/R66b/R52（去盒、归一化 parity、231 语料、图像/AB 特殊、预存红披露）。",
+  "P1：更新现时文档：ARCHITECTURE/tag-protocol.md §1/§5/信任边界、ARCHITECTURE/convert.md §4、docs/general-figure-guide/references/01_canvas_layout.md:86 与 02a_svg_grid_assembly.md:30/74/149/151（02a 21568 B，比修前 21775 B 小；仍为预存 >20000 红），并 rsync 同步 tools/manuscripts_skills/general-figure-guide（diff -rq 空）。未改 PROGRESS.md/ARCHITECTURE.md/INSTRUCTIONS.md/docs/nh-figure/docs/plot-style-examples。",
+]
+
+closures = [
+  { finding = "R68-F1", tier = "代码" },
+  { finding = "R68-F2", tier = "代码" },
+  { finding = "R68-F3", tier = "代码" },
+  { finding = "R68-F4", tier = "代码" },
+  { finding = "R68-F5", tier = "检查" },
+  { finding = "R68-F6", tier = "检查" },
+  { finding = "R68-F7", tier = "文档" },
+]
+
+run_before = [
+  "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R13", "R14",
+  "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25",
+  "R26", "R28", "R29", "R30", "R31", "R32", "R33", "R34", "R35", "R36", "R37",
+  "R38", "R39", "R40", "R41", "R42", "R43", "R44", "R45", "R46", "R47", "R48",
+  "R49", "R50", "R51", "R52", "R53", "R54", "R55", "R56", "R57", "R58", "R59",
+  "R60", "R61", "R62", "R62b", "R63", "R64", "R64b", "R65", "R66", "R66b", "R67",
+]
+
+touched = [
+  { round = "R3", why = "锚点由旧 02a 的“面板数”表述改为“断言面板数”；02a 体积红为预存" },
+  { round = "R18", why = "输出断言改为不含 data-panel-box 且含 data-scale；完整运行 dry-run 与嵌套旧轮为预存红，family_one 定向 PASS" },
+  { round = "R19", why = "BASELINE 816→822，COUNTS 507/62/253；完整嵌套运行超时未跑完（报告披露）" },
+  { round = "R29", why = "cell 原点反解不再读面板盒，由 data-scale=position 圆心反解缩放" },
+  { round = "R30", why = "cell_origins 改用 position 圆心反解缩放" },
+  { round = "R32", why = "tagged 输出基线 sha ca2f6503…→53bbd778…（去隐藏盒）" },
+  { round = "R52", why = "语料计数 214→231、全仓 217→234（user_tests c9dce7d 漂移）" },
+  { round = "R57", why = "测试总数 816→822（507+62+253）" },
+  { round = "R63", why = "语料 214→231；B/C 归一化 parity（去盒/XML/空白、旧组合与老盒 rc=1→0 接受、regplot outlined-text 预存告警披露）" },
+  { round = "R64", why = "语料 214→231；B/D 归一化 parity + AB-width 双重包装特殊；A 像素红经修前二进制复跑确认为 d1render RGBA 透明底预存漂移" },
+  { round = "R65", why = "语料 214→231；D 归一化 parity + 去 --report panel box/rect 计数排序 + legacy stdout 文案；A 对照去盒归一化；E 渲染器不一致预存" },
+  { round = "R66", why = "语料 214→231；A/B/C 归一化 parity（含空白、legacy stdout、AB-width 已转换特殊）；A/image d1render 墨 0 预存" },
+  { round = "R66b", why = "语料 214→231；A/D/E 归一化 parity（含空白、AB-width 已转换特殊）；166 checks rc=0" },
+  { round = "R64b", why = "基线快照 507/62/253" },
+  { round = "R67", why = "C 族归一化 parity（去盒、231、48 个旧 rc!=0→0 接受、AB-width 特例），83 checks rc=0；meta 检查数 82→83、语料 214→231" },
+]
+
+note = """
+为什么认定同类：面板盒是旧协议用来定位面板和标记“已转换”的辅助 rect；用户要求产物不
+再发出它，于是几何、自动 convert、幂等与 self_check 四处都以“有没有面板盒”为判据的地方
+必须一起改为不依赖盒（画布盒回退 + 协议标记/老盒兼容）。只删发射不换判据会导致已转换/
+组合产物被二次缩放或半成品静默通过。
+设计选择：自动 convert 判据取 protocol_marker = data-svg-grid-cell（组合产物）|| 任意
+data-scale（协议输入）|| 老面板盒（兼容）；无标记才在内存 convert。convert 幂等：
+组合产物不二次 convert；根唯一 `<g data-scale="...">` 卡片判已转换；老盒+data-scale（恰 1 盒）
+兼容接受并去盒（必要时补根 xy）；其余带 data-scale 不完整或老盒无 data-scale 半成品报
+Incomplete 并提示 --force，--force 重建仍不写盒。
+'已转换但需要去盒' 的输出用 Conversion::AlreadyConverted{svg: Option<String>} 区分：Some 时
+写去盒后的字节并说明 stripped legacy panel box，None 时逐字节复制。
+几何核验：112 个带面板盒 SVG（108 tracked/290 盒：108 根盒全==根画布，0 不一致，182 非根盒
+全在 data-svg-grid-cell 下；4 未跟踪/6 盒全==根画布）；`R68/test.py` D 族现场检查 108
+tracked 文件根盒 == 视图盒（viewBox 优先）。历史协议第一面板盒 == 画布成立。
+证据：R68/test.py 37 checks（A 去盒/兼容/幂等/force；B 画布回退几何、组合重排、裸 SVG
+自动 convert；C 半成品/坏输入 fail-closed 与 check/force 一致；D 几何/语料审计；T 修前有牙）。
+修前二进制 /tmp/r68_before_bin 24 pass / 13 fail rc=1。
+旧证据改动清单见 touched；预存红（非本 R68 引入）：R8/R9（traced.rs 49915 B、
+02a 21568 B >20000；02a 由 21775 缩小 207 B）、R18 dry-run 断言（install.sh release-only）
+与嵌套旧轮、R39 D4、R42 E1、R36 缺外部面板、R54/R56/R59/R60/R61 缺历史 pin、R63 regplot
+outlined-text 告警（base bf4f815 引入）、R64/R65/R66 渲染器透明底/图像支持漂移（修前同样红）、
+R19 超时未跑完。未改 R63–R66b 的预存渲染器失败断言（避免放宽无关）。旧证据 R4–R7/R10/R11/
+R28/R31/R33/R34/R35/R44/R45/R48/R50/R51/R53/R58/R64b/R67 本轮复跑 rc=0（R29/R30/R32/R57
+原已绿并经更新）。R37/R38/R40/R41/R43/R46/R47/R49/R62/R62b 在 d1render 重建后未全量复跑，
+属遗留（报告披露）。
+报告：docs/PITFALLS/blocker-svg_grid-hidden-panel-box.md（commit1）；账本 record R68
+--code-before 6f3a10a --code-after commit1，GitHub issue #7；commit2 按约定 git rm 报告。
+需 lead 改的只读文档：ARCHITECTURE.md:9/98/132、ARCHITECTURE/layout.md:57/96、PROGRESS.md:4/71-72
+（详见报告 §8）。docs/general-figure-guide 与 tools/manuscripts_skills/general-figure-guide 已同步
+（diff -rq 空）。
+"""
+
+how_to_run = """
+cd <repo> && python3 docs/PITFALLS/round-data/R68/test.py                          # rc=0 全过（37 checks；A/B/C/D/T）
+SVG_GRID_PIN_BIN=/tmp/r68_before_bin python3 docs/PITFALLS/round-data/R68/test.py  # 有牙：A/B/C/D 红（24 pass / 13 fail rc=1）
+SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R68/test.py                    # 缺二进制 rc=2
+
+修前二进制（code_before 6f3a10a 的构建，sha256
+2cacc5bb702f5a108a1f7fdc03c4ab3e6b8f65001a75240a9dd47bbca30cabf7）：
+git worktree add --detach /tmp/r68base 6f3a10a
+cd /tmp/r68base && cargo build --release --offline && cp target/release/svg_grid /tmp/r68_before_bin
+"""

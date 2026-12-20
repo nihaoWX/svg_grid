@@ -259,19 +259,9 @@ pub fn plot_grid_with_diagnostics_and_traced(
         ],
         children: Vec::new(),
     };
-    output.children.push(dom::Node::Element(dom::Element {
-        name: "rect".to_string(),
-        attrs: vec![
-            ("data-panel-box".to_string(), "main".to_string()),
-            ("x".to_string(), "0".to_string()),
-            ("y".to_string(), "0".to_string()),
-            ("width".to_string(), format_number(canvas_width)),
-            ("height".to_string(), format_number(canvas_height)),
-            ("visibility".to_string(), "hidden".to_string()),
-            ("pointer-events".to_string(), "none".to_string()),
-        ],
-        children: Vec::new(),
-    }));
+    // R68: no root panel box is emitted (hidden `data-panel-box="main"` rects
+    // were redundant); the white background stays. Inputs that still carry a
+    // legacy panel box have it stripped before their subtree is transformed.
     output.children.push(dom::Node::Element(dom::Element {
         name: "rect".to_string(),
         attrs: vec![
@@ -305,6 +295,7 @@ pub fn plot_grid_with_diagnostics_and_traced(
             }
             continue;
         };
+        geom::strip_panel_boxes(&mut root);
         let target_panel = geom::scale_panel_to_cell(panel, canvas, cell)?;
         transform::transform_svg(&mut root, panel, target_panel, index, &mut passthroughs)?;
         // W9 is checked on the input's own subtree, before the ids are namespaced,

@@ -8,8 +8,8 @@ use crate::convert::scan::scan;
 use crate::convert::self_check::self_check;
 use crate::convert::stroke;
 use crate::convert::tag::{
-    count_panel_boxes, count_primitives, has_data_scale, insert_panel_box, resolve_percentages,
-    wrap_root_content_in_xy, wrap_text_circles, Stats,
+    count_panel_boxes, count_primitives, has_data_scale, has_grid_cells, is_card_product,
+    resolve_percentages, strip_panel_boxes, wrap_root_content_in_xy, wrap_text_circles, Stats,
 };
 use crate::convert::translate::translate_dialect;
 use crate::convert::units::{strip_px_lengths, viewport_allows_px};
@@ -47,28 +47,83 @@ pub fn convert(source: &str, force: bool) -> Result<Conversion, ConvertError> {
         return Ok(Conversion::Incompatible(findings));
     }
 
-    // 4. Idempotency, only for a *complete* conversion product.
+    // 4. Idempotency and fail-closed half-product detection.
+    //
+    // The product marker no longer involves the panel box: a conversion product
+    // has a single root `<g data-scale="xy">` child and no panel box; a composed
+    // product carries `data-svg-grid-cell` wrappers and no panel box. A legacy
+    // product with a `data-panel-box="main"` rect is accepted as compatible input
+    // and canonicalized (the box is stripped) rather than copied verbatim; a
+    // legacy box without any `data-scale` grouping is still a half-finished
+    // product and requires `--force`.
     let boxes = count_panel_boxes(&root);
+    let has_scale = has_data_scale(&root);
+    let composed = has_grid_cells(&root);
+    if !force && composed {
+        // A composed figure (`data-svg-grid-cell` wrappers) is never re-converted:
+        // that would wrap the whole grid in another `data-scale="xy"` layer and
+        // scale it twice. A legacy composite that still carries panel boxes is
+        // canonicalized (boxes stripped).
+        let svg = if boxes > 0 {
+            strip_panel_boxes(&mut root);
+            Some(serialize(&root))
+        } else {
+            None
+        };
+        return Ok(Conversion::AlreadyConverted {
+            canvas: canvas.as_string(),
+            svg,
+        });
+    }
+    if !force && is_card_product(&root) {
+        // Complete conversion product: a single root `<g data-scale="xy">` with
+        // no panel box → already converted, copied verbatim.
+        return Ok(Conversion::AlreadyConverted {
+            canvas: canvas.as_string(),
+            svg: None,
+        });
+    }
     if !force && boxes >= 1 {
-        let has_scale = has_data_scale(&root);
+        // Legacy product compatibility: a single `<rect data-panel-box="main">`
+        // plus any `data-scale` grouping was the pre-R68 complete-product shape
+        // and is accepted as already converted; the box is stripped from the
+        // output, never copied verbatim.
         if boxes == 1 && has_scale {
+            strip_panel_boxes(&mut root);
+            // A legacy product can have several root children (the old composer
+            // wrapped them in `data-scale="xy"`; a hand-authored one need not).
+            // Keep a single root `<g data-scale="...">` as is so its re-run is
+            // idempotent; wrap other shapes in one `xy` group (same as --force).
+            if !is_card_product(&root) {
+                wrap_root_content_in_xy(&mut root);
+            }
             return Ok(Conversion::AlreadyConverted {
                 canvas: canvas.as_string(),
+                svg: Some(serialize(&root)),
             });
         }
         let detail = if has_scale {
             format!(
-                "input contains {boxes} `data-panel-box=\"main\"` rect(s) but a complete conversion \
-                 product must have exactly one; re-run with --force to rebuild it"
+                "input contains {boxes} legacy `data-panel-box=\"main\"` rect(s) but a complete \
+                 conversion product must have exactly one; re-run with --force to rebuild it \
+                 (the panel box is stripped from the output)"
             )
         } else {
             format!(
-                "input already contains {boxes} `data-panel-box=\"main\"` rect(s) but no `data-scale` \
+                "input contains {boxes} legacy `data-panel-box=\"main\"` rect(s) but no `data-scale` \
                  grouping, so it is a half-finished conversion; re-run with --force to complete it \
-                 (or remove the panel box)"
+                 (the panel box is stripped from the output)"
             )
         };
         return Err(ConvertError::Incomplete(detail));
+    }
+    if !force && has_scale {
+        return Err(ConvertError::Incomplete(
+            "input contains a `data-scale` attribute but is not a complete conversion product \
+             (expected a single root `<g data-scale=\"xy\">`); refusing to re-scale it; re-run \
+             with --force to rebuild it"
+                .to_string(),
+        ));
     }
 
     // 5. Convert: translate the matplotlib dialect into the composer's
@@ -82,10 +137,9 @@ pub fn convert(source: &str, force: bool) -> Result<Conversion, ConvertError> {
     // rescale it; a shape relying on the SVG default would stay a hairline.
     stroke::materialize_stroke_width(&mut root);
 
-    let had_panel = boxes >= 1;
-    if !had_panel {
-        insert_panel_box(&mut root, &canvas);
-    }
+    // Legacy `data-panel-box="main"` rects are compatibility input only: they are
+    // never emitted in a conversion product.
+    strip_panel_boxes(&mut root);
 
     let mut stats = Stats::default();
     wrap_text_circles(&mut root, false, &mut stats);
@@ -96,11 +150,6 @@ pub fn convert(source: &str, force: bool) -> Result<Conversion, ConvertError> {
     let svg = serialize(&root);
     let report = Report {
         canvas: canvas.as_string(),
-        panel_box: if had_panel {
-            "kept (already present)".to_string()
-        } else {
-            "inserted".to_string()
-        },
         texts: stats.texts,
         circles: stats.circles,
         primitives: count_primitives(&root),
@@ -125,10 +174,9 @@ mod tests {
     fn svglite_fixture_converts_and_is_tagged() {
         let done = converted(SVGLITE);
 
-        // Panel box inserted first, values taken from the canvas box.
-        assert!(done.svg.contains(r#"data-panel-box="main""#));
-        assert!(done.svg.contains(r#"width="288.00""#));
-        assert!(done.svg.contains(r#"height="216.00""#));
+        // No panel box is emitted; the canvas box stays on the root.
+        assert!(!done.svg.contains("data-panel-box"));
+        assert!(done.svg.contains(r#"width="288" height="216""#));
 
         // Geometry group uses xy; text/circle are wrapped in place with position.
         assert!(done.svg.contains(r#"<g data-scale="xy">"#));
@@ -139,10 +187,9 @@ mod tests {
             .svg
             .contains(r#"<g data-scale="position"><text x="147.29" y="18.33""#));
 
-        // Exactly one panel box, and text/circle counts.
+        // No panel box, and text/circle counts.
         assert_eq!(done.report.texts, 2);
         assert_eq!(done.report.circles, 2);
-        assert_eq!(done.report.panel_box, "inserted");
 
         // The clip rect lives in <defs> and is NOT given its own tag.
         assert!(done.svg.contains(r#"<defs>"#));
@@ -177,7 +224,7 @@ mod tests {
             convert(SVGLITE, false)
                 .and_then(|_| convert(&converted(SVGLITE).svg, false))
                 .unwrap(),
-            Conversion::AlreadyConverted { .. }
+            Conversion::AlreadyConverted { svg: None, .. }
         ));
     }
 
@@ -206,9 +253,9 @@ mod tests {
 
     #[test]
     fn converted_looking_input_is_still_validated() {
-        // A panel box *and* a data-scale group, but a node the composer cannot
-        // rewrite: validation must not be short-circuited by the idempotency
-        // check, so this is Incompatible (not AlreadyConverted).
+        // A legacy panel box *and* a data-scale group, but a node the composer
+        // cannot rewrite: validation must not be short-circuited by the
+        // idempotency check, so this is Incompatible (not AlreadyConverted).
         let source = r#"<svg width='288' height='216' viewBox='0 0 288 216' xmlns='http://www.w3.org/2000/svg'>
 <rect data-panel-box='main' x='0' y='0' width='288' height='216' visibility='hidden' pointer-events='none'/>
 <g data-scale='xy'><symbol id='s'><rect x='0' y='0' width='10' height='10'/></symbol></g></svg>"#;

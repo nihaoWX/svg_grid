@@ -8,11 +8,14 @@
 //! Exit codes: `0` success/compatible, `1` incompatible input or error.
 //! Errors go to stderr; non-fatal warnings also go to stderr.
 //!
-//! An input that already is a *complete* conversion product (exactly one
-//! `data-panel-box="main"` rect **and** a `data-scale` grouping) exits `0`; if
-//! `--output` was given it is copied verbatim so a batch pipeline still produces
-//! the file the next stage reads. A *half-finished* product (a panel box without
-//! the `data-scale` grouping) is a hard error unless `--force` is given.
+//! Conversion products never carry a `data-panel-box="main"` rect. An input
+//! that already is a *complete* conversion product (a single root
+//! `<g data-scale="xy">` child) exits `0`; if `--output` was given it is copied
+//! verbatim so a batch pipeline still produces the file the next stage reads.
+//! Legacy inputs that still carry a panel box are accepted as compatibility
+//! input and the box is stripped from the output. A *half-finished* product (a
+//! legacy panel box without any `data-scale` grouping, or a stray `data-scale`
+//! that is not a complete product) is a hard error unless `--force` is given.
 //!
 //! # Two callers, one code path
 //!
@@ -122,8 +125,8 @@ fn usage(prog: &str) -> String {
   --report-traced   print a read-only report of groups that look like outlined text
                     (for a dry run combine with --check; never alters the SVG)
   --force           re-run conversion even if the input already looks converted
-                    (also completes a half-finished product: a panel box without
-                    the matching data-scale grouping)
+                    (also completes a half-finished product: a legacy panel box
+                    without the matching data-scale grouping)
   --verbose         print non-fatal conversion warnings to stderr (default silent)
 
 An already-converted input exits 0; with --output <path> it is copied verbatim,
@@ -164,7 +167,7 @@ pub fn run_in(
     let conversion = convert(&source, options.force).map_err(|error| error.to_string())?;
 
     match conversion {
-        Conversion::AlreadyConverted { canvas } => {
+        Conversion::AlreadyConverted { canvas, svg } => {
             if options.check {
                 emit(
                     out,
@@ -189,16 +192,23 @@ pub fn run_in(
             if let Some(output) = output {
                 if output != input {
                     // The next pipeline stage expects `--output` to exist, so
-                    // copy the input verbatim instead of silently writing
-                    // nothing.
-                    std::fs::write(output, &source).map_err(|error| {
+                    // write the product (the input verbatim, or the legacy
+                    // product with its panel box stripped) instead of silently
+                    // writing nothing.
+                    let bytes = svg.as_deref().unwrap_or(&source);
+                    std::fs::write(output, bytes).map_err(|error| {
                         format!("failed to write {}: {error}", output.display())
                     })?;
                     emit(
                         out,
                         format_args!(
-                            "{prog}: {} is already converted; copied it verbatim to {}",
+                            "{prog}: {} is already converted; {} to {}",
                             input.display(),
+                            if svg.is_some() {
+                                "stripped the legacy panel box and wrote it"
+                            } else {
+                                "copied it verbatim"
+                            },
                             output.display()
                         ),
                     );
@@ -338,7 +348,6 @@ fn print_incompat_report(out: &mut dyn Write, findings: &[Finding]) {
 fn print_report(out: &mut dyn Write, report: &Report, output: &Path) {
     emit(out, format_args!("converted -> {}", output.display()));
     emit(out, format_args!("  canvas box:  {}", report.canvas));
-    emit(out, format_args!("  panel box:   {}", report.panel_box));
     emit(
         out,
         format_args!("  text marks wrapped in position: {}", report.texts),

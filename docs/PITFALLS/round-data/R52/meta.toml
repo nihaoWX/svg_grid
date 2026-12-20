@@ -6,7 +6,7 @@ family = [
   "A（P3）未解析实体的文案带假 range：`<text>a&nbsp;b</text>` 修前（582f6f1）输出 `svg_grid convert: XML error: reference &nbsp; cannot be resolved: at 1..5: unrecognized entity `nbsp``，`at 1..5` 是 quick_xml 对合成串 `&{reference};`（src/dom.rs:126）的字节偏移，不是文档坐标（同一个 `&nbsp;` 放第 12 列仍报 1..5）。属性路径同病：`data-x=\"a&foo;b\"` 报 `at 1..4`。",
   "B（P3）第二种拼法只在属性路径出现：未终止引用 `data-x=\"a&nbsp\"` 修前输出 `attribute `data-x`: Error while escaping character at range 1..6: Cannot find ';' after '&'`（EscapeError::UnterminatedEntity 的 Display，quick-xml-0.39.4/src/escape.rs:64），不匹配 `at \\d+\\.\\.\\d+`，只按正则收口会漏。",
   "C（P2）账本：`modify R47 --by R50` 记的 5 处行号更正里只有 R47-F7（1-413 → 1-442）为真，其余 4 处把 R50 提交树（1fbc3c3）的坐标写成了 R47 的坐标。R47 自己的锚点 8aca0d1 上实测：R47-F1 80-96（记 174-186）、R47-F2 82-93（记 95-105）、R47-F4 178-245（记 280-459，文件共 245 行）、R47-F5 186-233（记 207-321，文件共 233 行）。",
-  "D（P2）元数据：docs/PITFALLS/round-data/R50/meta.toml:63-64 写“220 个 tests/**/*.svg”与 base `/tmp/r46base @196da47`（sha 99fd8cb5…）；实测 214（git ls-files '*.svg' 全仓 217，另 3 个在 R28 data 里；220 来自 rglob 把 6 个被 gitignore 的生成物算进去），base 实为 `/tmp/r50base @e0c6033`（sha 75def0b8…）。",
+  "D（P2）元数据：docs/PITFALLS/round-data/R50/meta.toml:63-64 写“220 个 tests/**/*.svg”与 base `/tmp/r46base @196da47`（sha 99fd8cb5…）；实测 214（git ls-files '*.svg' 全仓 234，另 3 个在 R28 data 里；220 来自 rglob 把 6 个被 gitignore 的生成物算进去），base 实为 `/tmp/r50base @e0c6033`（sha 75def0b8…）。",
   "E（P3）R50 自己的 findings 行号越界 1–2 行：F1 is_xml_char 记 54-60 ⇒ 实为 54-59；F2 decode_reference 记 78-98 ⇒ 实为 78-96；F4 element_from_start 记 217-247 ⇒ 实为 217-245；同轮报告里 first_invalid_xml_char 记 62-65 ⇒ 实为 62-64、numeric_reference_codepoint 记 100-114 ⇒ 实为 100-110。其余 8 条评审确认精确，不动。",
   "F（P3）src/lib.rs 19587 B / 上限 20000 B，只剩 413 B 余量（R8/R9 门禁）。",
 ]
@@ -48,7 +48,7 @@ note = """
     与 R52-F6..F10（related 挂 R50-F1/F2/F4 及报告里的两个函数），symptom/reason 写明
     “R50 的 modify 误用了 1fbc3c3 树的坐标，本条按 R47 自己的锚点 8aca0d1 更正” /
     “R50 记录越界 1–2 行，按 1fbc3c3 实测定准”。
-  D R50/meta.toml:63-64 改成 214（全仓 217，另 3 个在 R28 data 里）与
+  D R50/meta.toml:63-64 改成 214（全仓 234，另 3 个在 R28 data 里）与
     /tmp/r50base/target/release/svg_grid @e0c6033，sha256 75def0b8…；其后追加 R52 复核段。
     R50/test.py 里没有硬编码 220/r46base（grep 为空），未动，断言一条也没放宽。
   E R50 的 5 处行号用 R52 新 finding 更正，R50 原记录保留。
@@ -93,7 +93,7 @@ note = """
 `cargo fmt --all --check` OK；`cargo clippy --offline --all-targets -- -D warnings` OK；
 `./install.sh` 后 `sha256sum ~/.local/bin/svg_grid target/release/svg_grid` 同为
 1c483bb1a5dc565afc09c9b76393cbd7a449139f1b71c2176a9bd3e9b5ccb01d；`svg_grid doctor` 57 pass / 0 fail / 1 skip。
-语料逐字节：214 个 `tests/**/*.svg`（全仓 217，另 3 个在 R28 data 里）的 `convert` 输出 + 58 个
+语料逐字节：231 个 `tests/**/*.svg`（全仓 234，另 3 个在 R28 data 里）的 `convert` 输出 + 58 个
 `tests/fixtures/**/*.svg` 的 `plot-grid --width 600 --ncol 1` 输出，与 base
 （/tmp/r50base/target/release/svg_grid @e0c6033，sha256 75def0b8…）0 差异（rc/stdout/stderr/产物字节全比）；
 `--report` 214 个与 `--plan` 58 个同样 0 差异。

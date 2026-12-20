@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const SVGLITE: &str = r#"<?xml version='1.0' encoding='UTF-8' ?>
+pub(super) const SVGLITE: &str = r#"<?xml version='1.0' encoding='UTF-8' ?>
 <svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='288.00pt' height='216.00pt' viewBox='0 0 288.00 216.00'>
 <g class='svglite'>
 <defs>
@@ -86,7 +86,10 @@ fn converts_svglite_fixture_with_exit_zero() {
     assert!(status.success(), "expected exit 0, got {status:?}");
 
     let svg = fs::read_to_string(&output).unwrap();
-    assert!(svg.contains(r#"data-panel-box="main""#));
+    assert!(
+        !svg.contains("data-panel-box"),
+        "no panel box may be emitted: {svg}"
+    );
     assert!(svg.contains(r#"<g data-scale="xy">"#));
     assert!(svg.contains(r#"<g data-scale="position"><circle"#));
     assert!(svg.contains(r#"<g data-scale="position"><text"#));
@@ -340,6 +343,8 @@ fn half_converted_without_force_fails_and_with_force_succeeds() {
     let _ = fs::remove_file(input);
     let _ = fs::remove_file(output);
 }
+
+mod r68;
 
 #[test]
 fn rotate_with_center_is_accepted() {

@@ -25,9 +25,9 @@ pub(crate) struct PreparedInput {
     pub(crate) root: dom::Element,
     pub(crate) panel: geom::Rect,
     pub(crate) canvas: geom::Rect,
-    /// `Some` when the source had no panel box and was converted in memory; the
-    /// converter's non-fatal warnings travel with it so the CLI can emit them
-    /// through the same `--verbose` channel as W1–W10.
+    /// `Some` when the source was an untagged dialect SVG converted in memory;
+    /// the converter's non-fatal warnings travel with it so the CLI can emit
+    /// them through the same `--verbose` channel as W1–W10.
     pub(crate) auto_converted: Option<Vec<String>>,
     /// Read-only glyph-outline detection on the original, pre-conversion tree.
     pub(crate) traced: Option<crate::convert::traced::TracedReport>,
@@ -159,10 +159,17 @@ pub(crate) fn prepare(
         // Untagged inputs (an R/matplotlib SVG straight from the graphics device)
         // are converted **in memory** first. The source file is only ever read:
         // `convert` takes the text and returns text, so there is no temp file and
-        // no write-back. An input that already carries a panel box skips this
-        // branch entirely, which is what keeps composites and doctor's second
-        // stage byte-identical.
-        let auto_converted = if geom::find_panel_box_opt(&root)?.is_none() {
+        // no write-back. Inputs that are already protocol products skip this
+        // branch: a composed figure carries `data-svg-grid-cell` wrappers, a
+        // converted panel is a single root `<g data-scale="xy">` child, and a
+        // legacy input may still carry a `<rect data-panel-box="main">` (accepted
+        // as compatibility input and stripped from the composed output).
+        let protocol_marker = geom::has_grid_cells(&root)
+            || geom::has_data_scale(&root)
+            || geom::find_panel_box_opt(&root)?.is_some();
+        let auto_converted = if protocol_marker {
+            None
+        } else {
             let (converted_svg, converted_warnings) = auto_convert(input_path, &svg)?;
             root = dom::parse(&converted_svg).map_err(|error| {
                 SvgGridError::InvalidInput(format!(
@@ -170,22 +177,24 @@ pub(crate) fn prepare(
                     input_path.display()
                 ))
             })?;
-            if geom::find_panel_box_opt(&root)?.is_none() {
+            if !geom::is_card_product(&root)
+                && !geom::has_grid_cells(&root)
+                && geom::find_panel_box_opt(&root)?.is_none()
+            {
                 return Err(SvgGridError::InvalidInput(format!(
-                    "auto-conversion of {} produced no <rect data-panel-box=\"main\" .../> \
-                     element; refusing to compose a panel whose geometry cannot be located",
+                    "auto-conversion of {} produced no protocol marker (expected a single \
+                     <g data-scale=\"xy\"> root group); refusing to compose a panel whose \
+                     geometry cannot be located",
                     input_path.display()
                 )));
             }
             Some(converted_warnings)
-        } else {
-            None
         };
         if let Some(normalize) = &request.normalize {
             normalize::normalize_svg(&mut root, normalize.max_side, index, passthroughs)?;
         }
-        let panel = geom::find_panel_box(&root)?;
         let canvas = geom::find_canvas_box(&root)?;
+        let panel = geom::find_panel_or_canvas_box(&root)?;
         if canvas.width <= 0.0 || canvas.height <= 0.0 {
             return Err(SvgGridError::InvalidInput(
                 "input SVG canvas must have positive width and height".to_string(),
@@ -322,9 +331,8 @@ fn auto_convert(input: &Path, source: &str) -> Result<(String, Vec<String>)> {
             Err(auto_conversion_error(input, &describe_findings(&findings)))
         }
         Ok(Conversion::AlreadyConverted { .. }) => Err(SvgGridError::InvalidInput(format!(
-            "auto-conversion of {} reported an already-converted input although no \
-             <rect data-panel-box=\"main\" .../> element was found; refusing to guess which \
-             layer is the panel",
+            "auto-conversion of {} reported an already-converted input although no protocol \
+             marker was found; refusing to guess which layer is the panel",
             input.display()
         ))),
         Err(error) => {
@@ -339,8 +347,9 @@ fn auto_convert(input: &Path, source: &str) -> Result<(String, Vec<String>)> {
 
 fn auto_conversion_error(input: &Path, detail: &str) -> SvgGridError {
     SvgGridError::InvalidInput(format!(
-        "auto-conversion failed for {}: the input has no <rect data-panel-box=\"main\" .../> \
-         element, so `plot-grid` tried `svg_grid convert` in memory and that failed.\n{detail}\n\
+        "auto-conversion failed for {}: the input has no conversion protocol marker \
+         (no `data-scale`, no `data-svg-grid-cell`, no legacy panel box), so `plot-grid` \
+         tried `svg_grid convert` in memory and that failed.\n{detail}\n\
          fix: check that the input is one of the supported dialects, or run `svg_grid convert \
          --input {} --check --report` to read the full compatibility report.",
         input.display(),
@@ -393,7 +402,7 @@ pub(crate) fn collect_auto_conversion_diagnostics(
         let prefix = format!("auto-converted {}: ", path.display());
         if converted_warnings.is_empty() {
             let message = format!(
-                "{prefix}no data-panel-box; converted in memory (the source file was not modified)"
+                "{prefix}no conversion protocol marker; converted in memory (the source file was not modified)"
             );
             warnings.add(fit_warning(message));
         } else {

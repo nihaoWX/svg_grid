@@ -196,9 +196,9 @@ viewBox='0 0 288 216'>
     produced = run([INSTALLED, "convert", "--input", panel, "--output", tagged, "--report"])
     body = tagged.read_text() if tagged.exists() else ""
     check(produced.returncode == 0
-          and 'data-panel-box="main"' in body and 'data-scale' in body
+          and 'data-panel-box' not in body and 'data-scale' in body
           and "converted ->" in produced.stdout,
-          "装机版 `svg_grid convert --input … --output … --report` 真产出协议格式 + 报告",
+          "装机版 `svg_grid convert --input … --output … --report` 真产出协议格式（无面板盒）+ 报告",
           f"rc={produced.returncode}\n{produced.stderr[-400:]}\n{produced.stdout[:300]}")
 
     # 全量语料 × 4 种模式：逐字节

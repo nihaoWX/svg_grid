@@ -20,7 +20,12 @@ pub struct Options {
 #[derive(Debug)]
 pub enum Conversion {
     /// Input already is a *complete* conversion product → nothing to do.
-    AlreadyConverted { canvas: String },
+    ///
+    /// `svg` is `Some` when the input is a legacy product that still carries a
+    /// `data-panel-box="main"` rect: it is canonicalized by stripping the box
+    /// and the stripped document is the output (`None` = copy the input
+    /// verbatim).
+    AlreadyConverted { canvas: String, svg: Option<String> },
     /// Input contains elements the composer cannot rewrite.
     Incompatible(Vec<Finding>),
     /// Successfully converted.
@@ -37,7 +42,6 @@ pub struct Converted {
 #[derive(Debug, Clone)]
 pub struct Report {
     pub canvas: String,
-    pub panel_box: String,
     pub texts: usize,
     pub circles: usize,
     pub primitives: Vec<(String, usize)>,

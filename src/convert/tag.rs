@@ -1,7 +1,8 @@
 //! Geometry fixups and tag-protocol insertion.
 //!
 //! Percentage geometry is made absolute, `<defs>` is left alone, and everything
-//! else is tagged with `data-panel-box` / `data-scale` as the composer expects.
+//! else is tagged with `data-scale` as the composer expects. Legacy
+//! `data-panel-box` rects are stripped so no product emits one.
 
 use crate::convert::dom::{Element, Node};
 use crate::convert::geom::CanvasBox;
@@ -152,20 +153,57 @@ pub(crate) fn has_data_scale(element: &Element) -> bool {
             .any(|child| matches!(child, Node::Element(child) if has_data_scale(child)))
 }
 
-pub(crate) fn insert_panel_box(root: &mut Element, canvas: &CanvasBox) {
-    let rect = Element::new(
-        "rect",
-        vec![
-            ("data-panel-box", "main".to_string()),
-            ("x", canvas.x.clone()),
-            ("y", canvas.y.clone()),
-            ("width", canvas.width.clone()),
-            ("height", canvas.height.clone()),
-            ("visibility", "hidden".to_string()),
-            ("pointer-events", "none".to_string()),
-        ],
-    );
-    root.children.insert(0, Node::Element(rect));
+/// True when the document is a composed product: it carries at least one
+/// `data-svg-grid-cell` wrapper. Composed outputs never contain a panel box and
+/// must not be converted (or auto-converted) a second time.
+pub(crate) fn has_grid_cells(element: &Element) -> bool {
+    element.attr("data-svg-grid-cell").is_some()
+        || element
+            .children
+            .iter()
+            .any(|child| matches!(child, Node::Element(child) if has_grid_cells(child)))
+}
+
+/// True when the document is a converted conversion product: the root has no
+/// protocol marker and exactly one element child, a `<g data-scale="...">`.
+/// The canonical new product uses `data-scale="xy"`; a legacy product whose
+/// panel box was stripped may keep its single root `position`/`none` group and
+/// must still be idempotent. A raw dialect SVG (external source, no
+/// `data-scale`) is not a conversion product, even when its root has a single
+/// `<g class="svglite">` child.
+pub(crate) fn is_card_product(root: &Element) -> bool {
+    let mut elements = root
+        .children
+        .iter()
+        .filter(|child| matches!(child, Node::Element(_)));
+    let first = elements.next();
+    let only_one = elements.next().is_none();
+    only_one
+        && matches!(first, Some(Node::Element(element))
+            if element.name == "g" && element.attr("data-scale").is_some())
+}
+
+/// Remove every legacy `<rect data-panel-box="main">` from the tree. Returns the
+/// number of removed rects. The panel box is an input compatibility shim only:
+/// conversion and composition products never carry one.
+pub(crate) fn strip_panel_boxes(element: &mut Element) -> usize {
+    let mut removed = 0;
+    let mut kept = Vec::with_capacity(element.children.len());
+    for child in std::mem::take(&mut element.children) {
+        match child {
+            Node::Element(mut child) => {
+                if child.name == "rect" && child.attr("data-panel-box") == Some("main") {
+                    removed += 1;
+                } else {
+                    removed += strip_panel_boxes(&mut child);
+                    kept.push(Node::Element(child));
+                }
+            }
+            other => kept.push(other),
+        }
+    }
+    element.children = kept;
+    removed
 }
 
 /// Wrap every `<text>`/`<circle>` in an in-place `data-scale="position"` group.
@@ -204,25 +242,11 @@ pub(crate) fn wrap_text_circles(element: &mut Element, in_position: bool, stats:
     element.children = out;
 }
 
-/// Put everything under the root (except the panel box) into a single
-/// `data-scale="xy"` group so both the geometry and the `<clipPath>` rectangles
-/// receive the same policy.
+/// Put every child of the root into a single `data-scale="xy"` group so both the
+/// geometry and the `<clipPath>` rectangles receive the same policy. Legacy
+/// panel boxes are stripped before this runs (and are never re-inserted).
 pub(crate) fn wrap_root_content_in_xy(root: &mut Element) {
-    let mut panel_box: Option<Node> = None;
-    let mut rest: Vec<Node> = Vec::new();
-
-    for child in std::mem::take(&mut root.children) {
-        if panel_box.is_none() {
-            if let Node::Element(element) = &child {
-                if element.name == "rect" && element.attr("data-panel-box") == Some("main") {
-                    panel_box = Some(child);
-                    continue;
-                }
-            }
-        }
-        rest.push(child);
-    }
-
+    let rest: Vec<Node> = std::mem::take(&mut root.children);
     let already_wrapped = {
         let elements: Vec<&Node> = rest
             .iter()
@@ -244,9 +268,6 @@ pub(crate) fn wrap_root_content_in_xy(root: &mut Element) {
     };
 
     root.children.clear();
-    if let Some(panel_box) = panel_box {
-        root.children.push(panel_box);
-    }
     root.children.extend(wrapped);
 }
 

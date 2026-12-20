@@ -147,7 +147,8 @@ fn plot_grid_derives_canvas_height_without_explicit_height() {
     let combined = fs::read_to_string(&output).unwrap();
     assert!(combined.contains(r#"height="112""#), "{combined}");
     assert!(combined.contains(r#"viewBox="0 0 300 112""#), "{combined}");
-    assert!(combined.contains(r#"data-panel-box="main" x="0" y="0" width="300" height="112""#));
+    // R68: combined products no longer emit a panel box.
+    assert!(!combined.contains("data-panel-box"), "{combined}");
 
     let _ = fs::remove_file(input_a);
     let _ = fs::remove_file(input_b);

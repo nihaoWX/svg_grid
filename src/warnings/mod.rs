@@ -166,8 +166,9 @@ pub const NOTE_DANGLING: &str = "a dropped paint server (<linearGradient>, <radi
 
 /// Why an untagged input is converted on the fly: the conversion is an in-memory
 /// copy, so the panel the caller pointed at is never opened for writing.
-pub const NOTE_AUTO_CONVERTED: &str = "an input without a `<rect data-panel-box=\"main\">` is \
-     converted in memory before composition; the source SVG is only ever read, never rewritten.";
+pub const NOTE_AUTO_CONVERTED: &str = "an input with no protocol marker (`data-scale` / \
+     `data-svg-grid-cell` / legacy panel box) is converted in memory; the source SVG is only \
+     ever read, never rewritten.";
 
 /// Cause behind W10, printed only with `--verbose`: what actually stretches, and
 /// the two handling strategies from `INSTRUCTIONS.md` §文字转曲. Deliberately

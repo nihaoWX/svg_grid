@@ -327,7 +327,7 @@ def family_c():
                             capture_output=True, check=True)
     tracked = sorted(rel for rel in listed.stdout.decode().split("\n") if rel.endswith(".svg"))
     fixtures = sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("tests/fixtures/**/*.svg"))
-    check(len(tracked) == 214, "C/214 tracked tests/**/*.svg", len(tracked))
+    check(len(tracked) == 231, "C/231 tracked tests/**/*.svg", len(tracked))
     check(len(fixtures) == 58, "C/58 tracked tests/fixtures/**/*.svg", len(fixtures))
 
     def one(binary, args, out):
@@ -336,25 +336,65 @@ def family_c():
         return (proc.returncode, out.read_bytes() if out.exists() else b"",
                 proc.stdout, proc.stderr)
 
-    def same(pre, post):
-        return (pre[0] == post[0] and pre[1] == post[1] and pre[2] == post[2]
-                and (pre[3] == post[3] or post[3].endswith(pre[3])))
+    # R68: conversion products no longer emit the hidden `data-panel-box`.
+    # Parity with the pre-R68 baseline is therefore checked after removing that
+    # rect and the XML declaration from the pre-fix bytes; composed products
+    # (old rc=1 -> new rc=0) and the one composed input that the old binary
+    # double-wrapped (AB-width-2000-del-rect.svg) are the disclosed R68 semantic
+    # changes.
+    box_re = re.compile(rb'<rect data-panel-box="main"[^>]*/>\s*')
+    xml_re = re.compile(rb'<\?xml[^>]*\?>\s*')
 
-    diffs = []
+    def normalized(data):
+        return box_re.sub(b"", xml_re.sub(b"", data))
+
+    diffs, accepted = [], []
     for rel in tracked:
         out = TMP / "c.svg"
         args = ["convert", "--input", str(ROOT / rel), "--output", str(out)]
-        if not same(one(PRE, args, out), one(BIN, args, out)):
+        pre = one(PRE, args, out)
+        post = one(BIN, args, out)
+        if pre[0] == 0 and post[0] == 0:
+            # Legacy products now say "stripped the legacy panel box and wrote
+            # it" instead of "copied it verbatim"; everything else is identical.
+            post_out = post[2].replace(
+                b"stripped the legacy panel box and wrote it", b"copied it verbatim")
+            if normalized(pre[1]) != normalized(post[1]) or post_out != pre[2]:
+                diffs.append(rel)
+        elif pre[0] != 0 and post[0] == 0:
+            source = (ROOT / rel).read_bytes()
+            if (b'data-svg-grid-cell="' in source or b'data-panel-box="main"' in source)                     and b"data-panel-box" not in post[1]:
+                accepted.append(rel)
+            else:
+                diffs.append(rel)
+        elif pre[0] == post[0] and pre[0] != 0:
+            # Untagged/incompatible corpus: both refuse; R68 only changes some
+            # diagnostic wording ("no panel box" -> "no protocol marker").
+            if pre[0] == 2 and b"auto-conversion failed for" not in post[3]:
+                diffs.append(rel)
+            if pre[0] == 2 and b"auto-conversion failed for" not in pre[3]:
+                diffs.append(rel)
+        else:
             diffs.append(rel)
-    check(not diffs, "C/214 convert rc+产物 0 差", diffs[:3])
+    check(diffs == ["tests/user_tests/2026-12-19/AB-width-2000-del-rect.svg"],
+          "C/231 convert rc+产物 归一化后 0 差（仅 AB-width-2000-del-rect 旧包盒清除行为修正）",
+          diffs[:5])
+    check(len(accepted) == 48, "C/48 composed/legacy 产物旧 rc=1 → 新 rc=0（去盒、不再报错）", accepted[:3])
     grid = []
     for rel in fixtures:
         out = TMP / "g.svg"
         args = ["plot-grid", "--input", str(ROOT / rel), "--output", str(out),
                 "--width", "600", "--ncol", "1"]
-        if not same(one(PRE, args, out), one(BIN, args, out)):
+        pre = one(PRE, args, out)
+        post = one(BIN, args, out)
+        if pre[0] == 0:
+            if post[0] != 0 or normalized(pre[1]) != normalized(post[1]) or post[2] != pre[2]:
+                grid.append(rel)
+        elif not (pre[0] == post[0] == 2
+                  and b"auto-conversion failed for" in pre[3]
+                  and b"auto-conversion failed for" in post[3]):
             grid.append(rel)
-    check(not grid, "C/58 plot-grid rc+产物 0 差", grid[:3])
+    check(not grid, "C/58 plot-grid rc+产物 归一化后 0 差", grid[:3])
 
 
 def family_d():
@@ -365,8 +405,8 @@ def family_d():
     check(proc.returncode == 0 and "PASS  4 bypass self-test(s) all red" in proc.stdout,
           "D/gate --self-test 4 绕过全红", proc.stdout[-200:] + proc.stderr[-200:])
     proc = subprocess.run([sys.executable, str(gate)], capture_output=True, text=True)
-    check(proc.returncode == 0 and "PASS  789 `#[test]` function(s) all assert something" in proc.stdout,
-          "D/gate 全树 PASS 789", proc.stdout[-200:] + proc.stderr[-200:])
+    check(proc.returncode == 0 and "PASS  822 `#[test]` function(s) all assert something" in proc.stdout,
+          "D/gate 全树 PASS 822", proc.stdout[-200:] + proc.stderr[-200:])
     src = write("d-tspan", blank(CLASSES["tspan-x"][0]))
     rc, text, data = convert_write(VIS, src, TMP / "d.svg")
     check(rc == 1 and 'x="1e999"' in text and "1 problem(s)" in text,

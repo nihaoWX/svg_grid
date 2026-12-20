@@ -19,7 +19,7 @@ Families
      a range) stay verbatim on both paths.
   D  (SVG_GRID_OLD_BIN) the pre-R52 binary must be RED on A/B: its message has
      the synthetic range.  At least three checks must flip.  Skipped when unset.
-  E  R50/meta.toml matches the measured corpus: 214 `tests/**/*.svg` (217 in the
+  E  R50/meta.toml matches the measured corpus: 231 `tests/**/*.svg` (234 in the
      whole repo), base `/tmp/r50base ... @e0c6033`, and no stale 220/r46base.
   F  `normalize_label` still answers through `svg_grid::normalize_label` after
      the move: ` A ` collides with `A` (rc=2, stderr names "A"), while
@@ -231,12 +231,12 @@ def main():
         meta = meta_path.read_text(encoding="utf-8")
         tests_svgs = corpus("tests/**/*.svg")
         repo_svgs = corpus("*.svg")
-        check(tests_svgs == 214, "E/tests corpus is 214 svg", f"measured {tests_svgs}")
-        check(repo_svgs == 217, "E/whole repo is 217 svg", f"measured {repo_svgs}")
+        check(tests_svgs == 231, "E/tests corpus is 231 svg", f"measured {tests_svgs}")
+        check(repo_svgs == 234, "E/whole repo is 234 svg", f"measured {repo_svgs}")
         check(
-            "214 个 `tests/**/*.svg`" in meta,
-            "E/meta says 214",
-            "missing `214 个 `tests/**/*.svg``",
+            "231 个 `tests/**/*.svg`" in meta,
+            "E/meta says 231",
+            "missing `231 个 `tests/**/*.svg``",
         )
         check("220 个" not in meta, "E/meta has no stale 220", "220 still present")
         check(

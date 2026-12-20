@@ -80,13 +80,19 @@ def compose(inputs, extra, tmp, name):
     return out.read_text()
 
 
-def cell_origins(text):
+def cell_origins(text, cell_w, cell_h):
+    """R68: derive each cell origin from its position circle (source canvas
+    100×80, circle at (50,40)); products no longer emit a panel box."""
     found = re.findall(
-        r'data-svg-grid-cell="(\d+)">\s*<rect data-panel-box="main" '
-        r'x="([0-9.eE+-]+)" y="([0-9.eE+-]+)"',
+        r'data-svg-grid-cell="(\d+)">\s*<g data-scale="position"><circle '
+        r'cx="([0-9.eE+-]+)" cy="([0-9.eE+-]+)"',
         text,
     )
-    return {int(i): (float(x), float(y)) for i, x, y in found}
+    sx, sy = cell_w / 100.0, cell_h / 80.0
+    return {
+        int(i): (float(cx) - 50.0 * sx, float(cy) - 40.0 * sy)
+        for i, cx, cy in found
+    }
 
 
 def expect_cells(actual, expected, label):
@@ -140,7 +146,7 @@ def main():
 
     # ── 2. 5 图默认 = 2 行 3+2，行 y=0/266.667
     text = compose(inputs[:5], [], tmp, "five.svg")
-    origins = cell_origins(text)
+    origins = cell_origins(text, 1000.0 / 3, (1000.0 / 3) / 1.25)
     expect = {
         0: (0, 0), 1: (333.333, 0), 2: (666.667, 0),
         3: (0, 266.667), 4: (333.333, 266.667),
@@ -154,7 +160,7 @@ def main():
 
     # ── 3. 15 图默认 = 4×4，全格 250×200
     text = compose(inputs[:15], [], tmp, "fifteen.svg")
-    origins = cell_origins(text)
+    origins = cell_origins(text, 1000.0 / 4, (1000.0 / 4) / 1.25)
     check(len(origins) == 15
           and all(close(origins[i][0], (i % 4) * 250)
                   and close(origins[i][1], (i // 4) * 200) for i in range(15)),

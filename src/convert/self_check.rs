@@ -6,15 +6,16 @@ use crate::convert::scan::scan;
 use crate::convert::tag::count_panel_boxes;
 
 /// Assert the invariants the composer relies on:
-/// (a) exactly one panel box; (b) no unsupported primitives; (c) no dialect
-/// residue the translation stage is supposed to have removed; (d) every `<text>`
-/// and `<circle>` that is *not* inside `<defs>`/`<clipPath>` sits under a
-/// `position` policy (matching what `wrap_text_circles` tags).
+/// (a) no `data-panel-box="main"` rect (products never emit one); (b) no
+/// unsupported primitives; (c) no dialect residue the translation stage is
+/// supposed to have removed; (d) every `<text>` and `<circle>` that is *not*
+/// inside `<defs>`/`<clipPath>` sits under a `position` policy (matching what
+/// `wrap_text_circles` tags).
 pub fn self_check(root: &Element) -> Result<(), ConvertError> {
     let boxes = count_panel_boxes(root);
-    if boxes != 1 {
+    if boxes != 0 {
         return Err(ConvertError::SelfCheck(format!(
-            "expected exactly 1 `data-panel-box=\"main\"` rect, found {boxes}"
+            "expected no `data-panel-box=\"main\"` rect, found {boxes}"
         )));
     }
 
@@ -205,24 +206,27 @@ mod tests {
     use crate::convert::dom::parse;
 
     #[test]
-    fn self_check_detects_missing_or_duplicate_panel_box() {
-        // No panel box → self-check fails.
-        let no_box = parse("<svg><circle cx='1' cy='1' r='1'/></svg>").unwrap();
-        assert!(matches!(
-            self_check(&no_box),
-            Err(ConvertError::SelfCheck(_))
-        ));
+    fn self_check_rejects_any_panel_box() {
+        // A conversion product must never emit a `data-panel-box` rect.
+        let one_box = parse(
+            "<svg><rect data-panel-box='main' x='0' y='0' width='1' height='1'/>\
+             <text x='1' y='1'>ok</text></svg>",
+        )
+        .unwrap();
+        match self_check(&one_box) {
+            Err(ConvertError::SelfCheck(detail)) => assert!(detail.contains("data-panel-box")),
+            other => panic!("expected SelfCheck error, got {other:?}"),
+        }
 
-        // Two panel boxes → self-check fails.
         let two_boxes = parse(
             "<svg><rect data-panel-box='main' x='0' y='0' width='1' height='1'/>\
              <rect data-panel-box='main' x='0' y='0' width='1' height='1'/></svg>",
         )
         .unwrap();
-        assert!(matches!(
-            self_check(&two_boxes),
-            Err(ConvertError::SelfCheck(_))
-        ));
+        match self_check(&two_boxes) {
+            Err(ConvertError::SelfCheck(detail)) => assert!(detail.contains("found 2")),
+            other => panic!("expected SelfCheck error, got {other:?}"),
+        }
     }
 
     #[test]
@@ -230,11 +234,7 @@ mod tests {
         // A `<path>` is accepted by the scan (the translator handles it), but an
         // untranslated one — curves, relative commands, or no explicit close —
         // must never reach the output.
-        let root = parse(
-            "<svg><rect data-panel-box='main' x='0' y='0' width='1' height='1'/>\
-             <g data-scale='xy'><path d='M 0 0 L 1 1'/></g></svg>",
-        )
-        .unwrap();
+        let root = parse("<svg><g data-scale='xy'><path d='M 0 0 L 1 1'/></g></svg>").unwrap();
         match self_check(&root) {
             Err(ConvertError::SelfCheck(detail)) => assert!(detail.contains("path")),
             other => panic!("expected SelfCheck error, got {other:?}"),
@@ -246,8 +246,7 @@ mod tests {
         // The `shapes` stage emits this exact form on purpose for a fill region
         // with three or more subpaths (a `<polygon>` would fill its holes solid).
         let root = parse(
-            "<svg><rect data-panel-box='main' x='0' y='0' width='1' height='1'/>\
-             <g data-scale='xy'><path d='M 0,0 L 4,0 L 4,4 Z M 1,1 L 3,1 L 3,3 Z \
+            "<svg><g data-scale='xy'><path d='M 0,0 L 4,0 L 4,4 Z M 1,1 L 3,1 L 3,3 Z \
              M 8,8 L 9,8 L 9,9 Z' fill-rule='evenodd'/></g></svg>",
         )
         .unwrap();
@@ -266,8 +265,7 @@ mod tests {
             "<defs><marker id='k'><path d='M 0,0 L 4,0 L 4,4 Z'/></marker></defs>",
         ] {
             let root = parse(&format!(
-                "<svg><rect data-panel-box='main' x='0' y='0' width='1' height='1'/>\
-                 <g data-scale='xy'><rect x='0' y='0' width='1' height='1'/>{container}</g></svg>"
+                "<svg><g data-scale='xy'><rect x='0' y='0' width='1' height='1'/>{container}</g></svg>"
             ))
             .unwrap();
             if let Err(error) = self_check(&root) {
@@ -282,8 +280,7 @@ mod tests {
         // children are filter primitives, so a `<path>` there is untranslated
         // residue and must still fail closed.
         let root = parse(
-            "<svg><rect data-panel-box='main' x='0' y='0' width='1' height='1'/>\
-             <g data-scale='xy'><rect x='0' y='0' width='1' height='1'/>\
+            "<svg><g data-scale='xy'><rect x='0' y='0' width='1' height='1'/>\
              <defs><filter id='f'><path d='M 0 0 L 10 10'/></filter></defs></g></svg>",
         )
         .unwrap();
@@ -296,7 +293,7 @@ mod tests {
     #[test]
     fn self_check_detects_text_outside_position() {
         let root = parse(
-            "<svg><rect data-panel-box='main' x='0' y='0' width='1' height='1'/>\
+            "<svg><g data-scale='xy'><rect x='0' y='0' width='1' height='1'/></g>\
              <text x='1' y='1'>oops</text></svg>",
         )
         .unwrap();

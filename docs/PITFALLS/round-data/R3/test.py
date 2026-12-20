@@ -55,8 +55,8 @@ ANCHORS = [
      "R3-F6 行调用留的字母带内缩 = 默认 --plot-margin(24)，须与格子模型对齐"),
     ("的元素坐标反解",
      "R3-F7 核对 s 用带 data-scale 标签的元素坐标反解（不要看 data-panel-box）"),
-    ("的出现次数不是面板数",
-     "R3-F7 data-panel-box=\"main\" 的出现次数不能当面板数"),
+    ("断言面板数",
+     "R3-F7 断言面板数用 data-scale=xy / data-svg-grid-cell（不再数面板盒）"),
 ]
 
 

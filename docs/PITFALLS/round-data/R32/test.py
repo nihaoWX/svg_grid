@@ -134,9 +134,9 @@ def main() -> int:
         check("tagged input rc=0", tagged_run.returncode == 0, tagged_run.stderr.decode())
         check("tagged input stderr is empty", tagged_run.stderr == b"")
         check(
-            "tagged output matches the pre-D4 baseline",
+            "tagged output matches the R68 baseline (hidden panel box removed)",
             hashlib.sha256(tagged_out.read_bytes()).hexdigest()
-            == "ca2f6503a18e58c52bb8991d6a8fcd97ee3d96e40e5e6c1f8b903552df51a59f"
+            == "53bbd7787b6ae57ae7bc313f994ab732ee0266aa8419fe7acf23104ae05a6f49"
             if tagged_out.exists()
             else False,
         )

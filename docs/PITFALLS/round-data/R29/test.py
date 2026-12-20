@@ -73,11 +73,12 @@ def plan(inputs, extra):
 
 
 def cell_origins(inputs, extra, tmp):
-    """Write the composite and read each cell's origin from its panel box.
+    """Write the composite and read each cell's origin from its scaled mark.
 
-    The fixtures put `data-panel-box` at (0,0), so the translated panel box in
-    the output *is* the cell origin.  (A nonzero panel-box origin would need
-    reversing the per-panel scale; not needed for this geometric assertion.)
+    R68: products no longer emit `data-panel-box`, so the origin is recovered
+    from the `data-scale="position"` circle: the fixture canvas is 100×80 and
+    its circle sits at (50, 40).  With cell (w, h), s = (w/100, h/80), so
+    origin = (out_cx − 50·sx, out_cy − 40·sy).
     """
     out = tmp / "out.svg"
     args = ["plot-grid"]
@@ -89,11 +90,18 @@ def cell_origins(inputs, extra, tmp):
         raise RuntimeError(f"plot failed rc={proc.returncode}: {proc.stderr[:500]}")
     text = out.read_text()
     found = re.findall(
-        r'data-svg-grid-cell="(\d+)">\s*<rect data-panel-box="main" '
-        r'x="([0-9.eE+-]+)" y="([0-9.eE+-]+)"',
+        r'data-svg-grid-cell="(\d+)">\s*<g data-scale="position"><circle '
+        r'cx="([0-9.eE+-]+)" cy="([0-9.eE+-]+)"',
         text,
     )
-    return {int(i): (float(x), float(y)) for i, x, y in found}
+    # The plan gives the per-cell size; use it to reverse the 100×80 scale.
+    _, cells = plan(inputs, extra)
+    origins = {}
+    for i, cx, cy in found:
+        width, height = cells[int(i)]
+        sx, sy = width / 100.0, height / 80.0
+        origins[int(i)] = (float(cx) - 50.0 * sx, float(cy) - 40.0 * sy)
+    return origins
 
 
 def expect_cells(actual, expected, label):
@@ -134,7 +142,7 @@ def main():
         expect_cells(cells, [(333.333, 266.667)] * 5,
                      f"5 图 {name} ⇒ 5 格全 333.333×266.667")
         origins = cell_origins(inputs[:5], extra, tmp)
-        check(origins[0][1] == 0 and close(origins[3][1], 266.667)
+        check(close(origins[0][1], 0) and close(origins[3][1], 266.667)
               and close(origins[4][1], 266.667)
               and close(origins[3][0], 0) and close(origins[4][0], 333.333),
               f"5 图 {name} ⇒ 两行 y=0/266.667，末行 x=0/333.333",

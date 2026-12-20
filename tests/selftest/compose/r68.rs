@@ -1,0 +1,73 @@
+//! R68: composed products carry `data-svg-grid-cell` wrappers and no panel
+//! box; re-composing one must not auto-convert or scale anything twice.
+
+use std::fs;
+use std::path::PathBuf;
+
+use svg_grid::{plot_grid, AlignMode, Margins, PlotGridSpec, SvgInput};
+
+use crate::common::*;
+
+#[test]
+fn composed_product_has_no_panel_box_and_recomposes_idempotently() {
+    // R68: a composed product carries `data-svg-grid-cell` wrappers and no
+    // panel box. Feeding it back into plot-grid (1:1 canvas) must be accepted
+    // without auto-conversion and must not scale the inner geometry twice: the
+    // wrapper nests one more cell group, the inner shapes stay identical.
+    let input = temp_path("r68_recompose_in.svg");
+    let first = temp_path("r68_recompose_1.svg");
+    let second = temp_path("r68_recompose_2.svg");
+    fs::write(
+        &input,
+        r##"<svg width="100" height="80" viewBox="0 0 100 80" xmlns="http://www.w3.org/2000/svg">
+<rect data-panel-box="main" x="0" y="0" width="100" height="80" fill="none" stroke="none"/>
+<g data-scale="xy"><rect x="10" y="10" width="40" height="30" fill="#3366cc"/></g>
+<g data-scale="position"><circle cx="50" cy="40" r="3" fill="#000000"/></g>
+</svg>"##,
+    )
+    .unwrap();
+    let spec = |inputs: Vec<SvgInput>, output: PathBuf| PlotGridSpec {
+        inputs,
+        output_svg: output,
+        output_svgz: None,
+        width: 100.0,
+        height: Some(80.0),
+        nrow: None,
+        ncol: Some(1),
+        rel_widths: vec![],
+        rel_heights: vec![],
+        gap: 0.0,
+        margin: Margins::zero(),
+        align: AlignMode::Panels,
+        labels: None,
+        normalize: None,
+        font_families: None,
+    };
+    plot_grid(spec(vec![SvgInput::Path(input.clone())], first.clone())).unwrap();
+    let once = fs::read_to_string(&first).unwrap();
+    assert!(!once.contains("data-panel-box"), "{once}");
+    assert!(once.contains(r#"data-svg-grid-cell="0""#), "{once}");
+
+    plot_grid(spec(vec![SvgInput::Path(first.clone())], second.clone())).unwrap();
+    let twice = fs::read_to_string(&second).unwrap();
+    assert!(!twice.contains("data-panel-box"), "{twice}");
+    assert_eq!(
+        twice.matches(r#"data-svg-grid-cell="0""#).count(),
+        2,
+        "the composed product nests one more cell wrapper: {twice}"
+    );
+    assert!(
+        twice.contains(r##"<g data-scale="xy"><rect x="10" y="10" width="40" height="30" fill="#3366cc"/></g>"##),
+        "inner geometry must not be scaled twice: {twice}"
+    );
+    assert!(
+        twice.contains(
+            r##"<g data-scale="position"><circle cx="50" cy="40" r="3" fill="#000000"/></g>"##
+        ),
+        "inner position text/points must not be scaled twice: {twice}"
+    );
+
+    let _ = fs::remove_file(input);
+    let _ = fs::remove_file(first);
+    let _ = fs::remove_file(second);
+}

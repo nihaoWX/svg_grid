@@ -1,9 +1,10 @@
 //! Auto-conversion of untagged inputs (user expectation #11, round R32).
 //!
-//! An input without `data-panel-box="main"` is converted in memory before
-//! composition. These tests pin the safety promises: byte-identical to a manual
-//! `svg_grid convert`, source untouched, tagged inputs never converted, and a
-//! failed conversion is rc=2 with no output file.
+//! An input without a conversion protocol marker (`data-scale` group /
+//! `data-svg-grid-cell` wrapper / legacy panel box) is converted in memory
+//! before composition. These tests pin the safety promises: byte-identical to a
+//! manual `svg_grid convert`, source untouched, protocol inputs never converted
+//! again, and a failed conversion is rc=2 with no output file.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -160,7 +161,9 @@ fn untagged_real_matplotlib_probe_matches_manual_conversion() {
 #[test]
 fn an_input_with_a_panel_box_is_never_auto_converted() {
     // `<symbol>` makes the converter fail closed. The composer must still accept
-    // this panel because it already has a panel box and is skipped.
+    // this legacy panel because its panel box is a compatibility marker and the
+    // input is skipped (never auto-converted); the box is stripped from the
+    // composed output.
     let source = path_panel(
         "d4_already_tagged.svg",
         100,
@@ -307,6 +310,85 @@ fn auto_conversion_is_silent_by_default_and_leaves_the_source_untouched() {
         "{stderr}"
     );
     assert_eq!(fs::read(&quiet_out).unwrap(), fs::read(&loud_out).unwrap());
+}
+
+#[test]
+fn bare_svg_without_panel_box_auto_converts_and_uses_the_canvas_box() {
+    // R68: the auto-convert criterion no longer mentions the panel box. A bare
+    // SVG with no panel box and no data-scale is converted, composed from the
+    // canvas box (`viewBox` 0 0 100 80), and the product carries no panel box.
+    let source = write_input(
+        "r68_bare.svg",
+        r#"<svg width='100' height='80' viewBox='0 0 100 80' xmlns='http://www.w3.org/2000/svg'>
+<circle cx='50' cy='40' r='3' fill='#000000'/>
+</svg>"#,
+    );
+    let output = temp_path("r68_bare_out.svg");
+    let run = plot(
+        &source,
+        &output,
+        &[
+            "--width",
+            "200",
+            "--height",
+            "160",
+            "--ncol",
+            "1",
+            "--plot-margin",
+            "0",
+        ],
+    );
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let svg = fs::read_to_string(&output).unwrap();
+    assert!(!svg.contains("data-panel-box"), "{svg}");
+    assert!(svg.contains(r#"data-svg-grid-cell="0""#), "{svg}");
+    // 100x80 canvas into a 200x160 cell: s = 2x2, circle center (50,40) -> (100,80).
+    assert!(svg.contains(r#"cx="100""#), "{svg}");
+    assert!(svg.contains(r#"cy="80""#), "{svg}");
+}
+
+#[test]
+fn legacy_panel_box_input_is_accepted_and_stripped_from_the_product() {
+    // R68: a legacy tagged panel (panel box + data-scale grouping) is accepted
+    // as compatibility input by plot-grid and the residual box is stripped.
+    let source = path_panel(
+        "r68_legacy_box.svg",
+        100,
+        80,
+        "<g data-scale='xy'><rect x='10' y='10' width='40' height='30' fill='#3366cc'/></g>",
+    );
+    let output = temp_path("r68_legacy_box_out.svg");
+    let run = plot(
+        &source,
+        &output,
+        &[
+            "--width",
+            "100",
+            "--height",
+            "80",
+            "--ncol",
+            "1",
+            "--plot-margin",
+            "0",
+        ],
+    );
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let svg = fs::read_to_string(&output).unwrap();
+    assert!(!svg.contains("data-panel-box"), "legacy box leaked: {svg}");
+    assert!(svg.contains(r#"data-svg-grid-cell="0""#), "{svg}");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        !stderr.contains("auto-converted"),
+        "a legacy tagged panel must not be auto-converted: {stderr}"
+    );
 }
 
 #[test]

@@ -62,8 +62,8 @@ fn the_subcommand_writes_the_tagged_svg() {
     assert_eq!(run.code, 0, "stderr:\n{}", run.stderr);
     let tagged = fs::read_to_string(&output).expect("the tagged SVG must exist");
     assert!(
-        tagged.contains("data-panel-box=\"main\""),
-        "the panel box is tagged:\n{tagged}"
+        !tagged.contains("data-panel-box"),
+        "no panel box may be emitted:\n{tagged}"
     );
     assert!(
         tagged.contains("data-scale"),

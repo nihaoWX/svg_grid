@@ -9,7 +9,7 @@ family = [
   "P2：`docs/PITFALLS/round-data/R65/gate_assertions.py` 可被绕过：`{ let _ = \"assert!(true)\"; }`、`{ let _ = r#\"assert!(true)\"#; }`、`{ // assert!(true) }` 都 PASS；`#[cfg_attr(test, ignore)]` 也不拦（IGNORE_ATTR 只匹配 `#[ignore`）。修法：扫描前 `strip_noise()` 把注释、字符串/raw-string/char 字面量清空（保留换行），`IGNORE_ATTR` 加 `cfg_attr(... ignore ...)` 分支；每种绕过一条自测（`--self-test`，4 条必须全红并点名 file+test）。",
   "P2：`convert` 写模式失败时 stderr 只有 `1 problem(s)`，不说是哪条；`--check` 却逐条打印。修法：`Conversion::Incompatible` 分支在非 check/report 时 `print_incompat_report(err, &findings)`，findings 逐条进 stderr，末尾仍是原来的 `... is not compatible ...` 行。",
   "P1：R19 的计数基线 747 与本轮 772 不同步；R57 的 docstring/family_a 也写死 747；R64b 的 BASELINE 还停在 432/59/233。修法：R19 `BASELINE=772`、COUNTS 改 `lib 477 / main 62 / selftest 233` 并加一行 R67 说明；R57 第 6/200 行改 772 = 477 + 62 + 233；R64b 的 BASELINE 改 477/62/233。",
-  "P1：新增 `docs/PITFALLS/round-data/R67/test.py`（82 checks，A/B/C/D/T 五族）：A 族 13 类四列（修前放行 / 修后点名 / composer 的 W7 或静默保留 / 写模式哨兵）+ 5 条合法控制 + 3 条 href 继承；B 族 obb clip body 修前缩放 / 修后 verbatim / d1render 与 cairosvg 的 xor 与 ink / userSpace 回归 / pattern 仍缩放；C 族 214 convert + 58 plot-grid 对 base `e0c6033` 逐字节；D 族 gate 自测与写模式 stderr；T 族有牙。缺二进制/缺 cairosvg ⇒ rc=2，不静默 skip。",
+  "P1：新增 `docs/PITFALLS/round-data/R67/test.py`（83 checks，A/B/C/D/T 五族）：A 族 13 类四列（修前放行 / 修后点名 / composer 的 W7 或静默保留 / 写模式哨兵）+ 5 条合法控制 + 3 条 href 继承；B 族 obb clip body 修前缩放 / 修后 verbatim / d1render 与 cairosvg 的 xor 与 ink / userSpace 回归 / pattern 仍缩放；C 族 231 convert + 58 plot-grid 对 base `e0c6033` 逐字节；D 族 gate 自测与写模式 stderr；T 族有牙。缺二进制/缺 cairosvg ⇒ rc=2，不静默 skip。",
   "登记不改（C）：已知不在类（composer 不解析或只做非数值语义）——rect rx/ry、text/tspan dx/dy、stroke-dasharray/dashoffset 的属性形式、textPath startOffset、pathLength、CSS 规则（`<style>` 里的 `stroke-width:1e999`）、feComposite k1/k4、feConvolveMatrix order/divisor/bias/targetX/kernelMatrix、feDistantLight azimuth/elevation、feSpotLight limitingConeAngle/specularExponent、feDiffuseLighting surfaceScale/diffuseConstant、feSpecularLighting specularConstant、feComponentTransfer slope/intercept/amplitude/exponent、feTurbulence seed。这些在 `ARCHITECTURE/convert.md` 与本节登记，语义不变。",
 ]
 
@@ -39,8 +39,8 @@ touched = [
   { round = "R62", why = "C/m4_clip_pattern 的登记值 (16000, 255) 被 R67-B 收敛为 (0, 0)（obb clip body verbatim 后与 source 逐像素相同）" },
   { round = "R63", why = "B 族 fail-closed 断言由 stderr.startswith 改为逐行找 `svg_grid convert: ` 前缀：R67-D 让写模式失败先打印 findings 块，旧行仍在末尾" },
   { round = "R64b", why = "第三处写死的计数快照 432/59/233 → 477/62/233（与 R19/R57 同口径）" },
-  { round = "R65", why = "gate_assertions.py 去字符串/注释 + cfg_attr(ignore) 分支 + 4 条自测；D 族 214 convert 的 stderr 比较改为「修后以修前结尾」；R65-F12 的 reason 由 R67 新 finding 更正（账本 modify R65 --by R67）" },
-  { round = "R66", why = "C 族 214 convert 的 stderr 比较同样改为「修后以修前结尾」（R67-D 前置 findings 块）" },
+  { round = "R65", why = "gate_assertions.py 去字符串/注释 + cfg_attr(ignore) 分支 + 4 条自测；D 族 231 convert 的 stderr 比较改为「修后以修前结尾」；R65-F12 的 reason 由 R67 新 finding 更正（账本 modify R65 --by R67）" },
+  { round = "R66", why = "C 族 231 convert 的 stderr 比较同样改为「修后以修前结尾」（R67-D 前置 findings 块）" },
 ]
 
 note = """
@@ -52,7 +52,7 @@ user-space policy 继续改写。两处都不是新语义，而是既有语义�
 百分比（`<radialGradient r="50%">`、`<pattern x="50%">`）在 composer 里是合法输入
 （`tile_number` 解析失败就静默保留），一律拒会误杀；只有解析后的 units 让 composer 真的
 `parse_f32` 时，非数/非有限才必然坏。非有限值在任何 units 下都不是合法 SVG 数，所以
-strict 类对 `1e999` 一律拒；pattern 的 `50%` 仍放行。零误拒证据：214 convert + 58 plot-grid
+strict 类对 `1e999` 一律拒；pattern 的 `50%` 仍放行。零误拒证据：231 convert + 58 plot-grid
 对 base `e0c6033` 逐字节 0 差，5 条合法控制（obb 50%、marker 默认 strokeWidth、feTile
 primitiveUnits=obb）全 rc=0。
 B 的修法边界：只在 walk 层跳过 obb clipPath 子树，**不**把 clipPath 加进
@@ -61,13 +61,13 @@ Verbatim，clip body 里的 userSpace pattern 就不再 8→16 缩放，实测 0
 （R64 的旧症状）。walk 层跳过不动 defs，pattern 保持 UserSpace slot，两种 paint 都 0/0。
 D 的修法边界：`strip_noise` 只清空字面量/注释、保留换行，所以行号与 `#[test]` 定位不变；
 `cfg_attr` 分支只匹配 `ignore` 这个词，不误伤 `cfg_attr(test, allow(...))`。
-语料差异：214 convert + 58 plot-grid 的 rc/产物字节 0 差；stderr 只在 2 个本来就不兼容的
+语料差异：231 convert + 58 plot-grid 的 rc/产物字节 0 差；stderr 只在 2 个本来就不兼容的
 语料（`tests/fixtures/matplotlib/mathtext.svg`、`tests/mpl_dialect/failclosed_rotated_mathtext.svg`）
 上多了 D 的 findings 块，且修后 stderr 以修前 stderr 结尾（只前置、不改旧行）。
 """
 
 how_to_run = """
-cd <repo> && python3 docs/PITFALLS/round-data/R67/test.py                          # rc=0 全过（82 checks；A/B/C/D/T 五族）
+cd <repo> && python3 docs/PITFALLS/round-data/R67/test.py                          # rc=0 全过（83 checks；A/B/C/D/T 五族）
 SVG_GRID_PIN_BIN=/tmp/r67_before_bin python3 docs/PITFALLS/round-data/R67/test.py  # 有牙：A 32 条 + B 4 条必须红（rc=1）
 SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R67/test.py                    # 缺二进制必须 rc=2（不静默 skip）
 HOME=/tmp/nohome python3 docs/PITFALLS/round-data/R67/test.py                      # 找不到 cairosvg 必须 rc=2（不记成 FAIL）

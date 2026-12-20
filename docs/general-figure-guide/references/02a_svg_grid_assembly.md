@@ -27,7 +27,7 @@ matplotlib / RDKit 矢量后端）重出；② `svg_grid`（含 `convert` 子命
      matplotlib: rcParams["svg.fonttype"] = "none"     # 保留 <text>，不要转轮廓
                  savefig(name.svg, format="svg")
 ② 转换：svg_grid convert --input panels/A.svg --output tagged/A.svg
-     补 <rect data-panel-box="main"> + data-scale 分组；把外源方言翻译成协议图元；
+     加 data-scale 分组（不含面板盒）；把外源方言翻译成协议图元；
      并给描边图元补上显式 stroke-width
 ③ 计划：同一套输入/布局参数加 --plan，读它给的「每格多大 / s / 要不要先归一化」
      svg_grid plot-grid --input tagged/A.svg --input tagged/B.svg \
@@ -71,7 +71,7 @@ matplotlib / RDKit 矢量后端）重出；② `svg_grid`（含 `convert` 子命
 
 | 项 | 规则 |
 |---|---|
-| 面板盒 | 每个输入必须有 `<rect data-panel-box="main">`；由转换器补，不要手写 |
+| 面板几何 | 画布盒（`viewBox`，否则根 `width`/`height`）；转换器不补面板盒，产物不含 `data-panel-box` |
 | 尺寸 | `--width`/`--height` 就是输出画布（SVG 与 PNG 同一尺寸）。**只给 `--width` 即可**；显式给 `--height` 时按"填满画布"布局（需自行保证与内容比例一致） |
 | 格子比例与变形 | `--rel-*` 只决定**格子之间的比例**，与最终画布宽高**互不冲突**——拼出来永远是一个填满的矩形，同层各块共享同一列宽/行高（块内部比例再极端也不影响这一点）。要留意的只是：面板被**两轴独立**缩放去填满格子，若某格的宽高比 ≠ 该面板画布的宽高比，**该面板内容会被非等比缩放**（圆点变椭圆、线宽一边粗一边细），工具会告警。默认（省略 `--rel-*`）格子按各面板纵横比分配 → 天然等比；显式给 `--rel-*` 就按你给的比例分配 |
 | height 与 rel 的关系 | **显式给 `--width/--height` 时完全正交**：画布你定，`rel_*` 只在矩形内重分配格子。**省略 `--height`（auto）时**，`--rel-heights` 还会**决定推出的画布高**（画布高 = Σ行高，行高 = 自然高 × 倍数）——此时它不只是内部比例 |
@@ -146,9 +146,9 @@ svg_grid plot-grid --input tagged/E.svg --output tagged/E.cell.svg --width 2456.
 
 **别把字号放大到超过几何缩放比例 `s`**：matplotlib 面板的轴外元素（标题、y 轴标签、图例）是出图时按点烘死的，放大超过 `s` 会把它们裁掉或压到刻度上。`k = s` 是唯一可证安全的档位。
 
-**核对 `s` 的方法**：用**带 `data-scale` 标签**的元素坐标反解（`sx = (out.x − out_panelbox.x) / (in.x − in_panelbox.x)`）。**不要**用 `data-panel-box` 那个 rect 判断——它通常没有 `data-scale` 标签，默认策略是"只平移"，尺寸本来就不变。
+**核对 `s` 的方法**：用**带 `data-scale` 标签**的元素坐标反解（`sx = (out.x − 格原点) / (in.x − 画布原点)`，原点从同一元素在输入/输出里的平移反推）。**不要**用 `data-panel-box`——产物不含面板盒。
 
-同理 **`data-panel-box="main"` 的出现次数不是面板数**：`plot-grid` 的**每个输出**（含只作容器的"行块"）都带一份，嵌套后层层叠加（实测 3 面板 2 行 ⇒ 9 次、4 面板 4 行 ⇒ 13 次）。要断言面板数就用 `data-scale="xy"`（每个真实面板恰好一个）或内层 `data-svg-grid-cell` 的格子数。
+**断言面板数**用 `data-scale="xy"`（每个真实面板恰好一个）或内层 `data-svg-grid-cell` 的格子数；`plot-grid` 产物不含 `data-panel-box`。
 
 ## 嵌套拼装（2 列 / 3 列 / 1 列）
 
