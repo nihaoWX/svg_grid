@@ -60,7 +60,7 @@ install.ps1  [-Prefix <dir>] [-Version <vX.Y.Z>] [-DryRun] [-Check] [-Help]
 | `--dry-run` | 只打印将下载的 URL 与安装位置（二进制、`SHA256SUMS`、两个默认风格及其目标路径），**零写入、零下载** |
 | `--check` | 只读：已装 `svg_grid --version` vs 最新 tag，并检查两个默认风格存在、非空、frontmatter 合规；全满足 rc=0，**未安装、不是最新、任一风格缺失/不合规 rc=2**，查询/运行失败 rc=1；PATH 行只是提示，不影响退出码；风格检查只读本地，不联网 |
 | 数据与 skill | **装两个默认风格**（`style/{assembly,draw}/default.md`）；**不装** `fixtures`、字体与 skill；结束语明确说明并指向 `docs/general-figure-guide/`、README 提示词，以及源码安装 |
-| 风格校验 | 下载两个风格到临时目录（与 release 资产同一临时目录）并检查 UTF-8 可读、首行 `---`、闭合 `---`、非空 `name:`/`description:`；**全部通过后才写任何文件**；不合格/下载失败 ⇒ 非零退出带 `Fix:`，已装二进制与已有风格文件都原样保留。写入用同目录临时文件 + `mv`/`Move-Item` 原子替换，失败不破坏旧文件 |
+| 风格校验 | 下载两个风格到临时目录（与 release 资产同一临时目录），做 frontmatter 结构检查：首行 `---`、闭合 `---`、非空 `name:`/`description:`（ASCII 空白 trim，不做 UTF-8 校验）；完整 UTF-8 + Unicode trim 契约由 `svg_grid style --list-*` 承担，两者对非法 UTF-8/Unicode-空白-only 的差异已登记（R69 评审 P1-2）；**全部通过后才写任何文件**；不合格/下载失败 ⇒ 非零退出带 `Fix:`，已装二进制与已有风格文件都原样保留。写入用同目录临时文件 + `mv`/`Move-Item` 原子替换，失败不破坏旧文件 |
 | 失败 | 英文一句话 + `Fix:`；非零退出 |
 
 ### Windows `PATH` 写入契约（#4）
@@ -98,7 +98,7 @@ scripts/install-from-source.sh [--prefix <dir>] [--no-fixtures] [--no-styles]
 | 2. 装二进制 | 复制 **`svg_grid` 一个**二进制到 `<prefix>`（默认 `~/.local/bin`），`chmod +x`，同名覆盖；顺带删掉旧的 `svg_grid_convert` 并说明 | `command -v svg_grid` 有输出 |
 | 3. 装语料 | `rsync -a --delete tests/fixtures/ ~/svg_grid/fixtures/` | 数据根里有语料；`--check` 要求 `.svg` 数 > 0 |
 | 4. 装字体 | `fontlib/setup.sh --dir ~/svg_grid/fontlib`（从**本机**复制 Arial / Times New Roman） | 数据根里有对应 face；`--check` 要求 face 数 > 0 |
-| 5. 装默认风格 | `mkdir -p ~/svg_grid/style/{assembly,draw}` 后 `cp -f docs/plot-style-examples/style1/default-assembly.md → ~/svg_grid/style/assembly/default.md`、`default-draw.md → ~/svg_grid/style/draw/default.md`（覆盖式，幂等） | 两个文件存在、非空、frontmatter 合规（首行 `---`、闭合 `---`、非空 `name:`/`description:`，shell 纯读校验，不执行任何二进制）；`--check` 不合规就 `FAIL:` + `fix:` 并 `exit 2`；`--no-styles` 跳过本步与检查 |
+| 5. 装默认风格 | `mkdir -p ~/svg_grid/style/{assembly,draw}` 后 `cp -f docs/plot-style-examples/style1/default-assembly.md → ~/svg_grid/style/assembly/default.md`、`default-draw.md → ~/svg_grid/style/draw/default.md`（覆盖式，幂等） | 两个文件存在、非空、frontmatter 合规（首行 `---`、闭合 `---`、非空 `name:`/`description:`，shell 纯读校验，不执行任何二进制；只做 frontmatter 结构检查，ASCII 空白 trim、不做 UTF-8 校验——完整 UTF-8 + Unicode trim 契约由 `svg_grid style --list-*` 承担，差异见 R69 评审 P1-2）；`--check` 不合规就 `FAIL:` + `fix:` 并 `exit 2`；`--no-styles` 跳过本步与检查 |
 | 6. 报告 | 版本、二进制位置、语料几条、字体几个、`styles: ...` 一行、`<prefix>` 是否在 `PATH` 里 | 英文、一行一条 |
 
 - **幂等**；`--dry-run` 零写入（打印风格复制计划）；`--check` 只读，二进制缺失/不可执行/与构建产物不一致、

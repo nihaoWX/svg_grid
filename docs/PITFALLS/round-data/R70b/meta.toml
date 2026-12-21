@@ -1,0 +1,65 @@
+id = "R70b"
+date = "2026-12-21"
+verdict = "修复"
+
+family = [
+  "P1（R70 对抗评审 P1-1，阻断）：多逗号空段 fail-open。HEAD 006f740 上 `--plot-margin 1,2,,3,4` / `,1,2,3,4` / `1,2,3,4,` / `1,2, ,3,4` 全 rc=0 并写出产物；根因 `src/cli/args_helpers.rs` `parse_f32_list` 的 `.filter(|part| !part.is_empty())` 静默丢弃空段，`parse_margins` 未自查。R70b 新增严格兄弟 `parse_f32_list_strict`（空串保留旧 `at least one number` 句并点名 `got \"\"`；任一段 trim 后为空 ⇒ `must not contain an empty value between commas, got \"<raw>\"`，rc=2 不写产物），只给 `--plot-margin` 用；旧调用方 `--label-x/--label-y/--hjust/--vjust/--rel-widths/--rel-heights` 仍走原 lenient 列表且回归测试锁住零行为变化。",
+  "P1（R70 评审 P1-2，阻断）：负值/错个数/负列表 token 文案不点名违规值。R70b 让 `parse_margins` 所有 usage 错带 `got \"...\"`：负值点名违规 token（`-1`→`got \"-1\"`，`-1,2,3,4`→`got \"-1\"`，`1,-2,3,4`→`got \"-2\"`）；个数不对点名整串（`1,2`/`1,2,3`/`1,2,3,4,5`→`got \"<原串>\"`）；新增 `is_number_list_token` 使负列表 token/`-1.2%` 进入 margin 校验而非 `unknown flag`/`missing value`，`-x` 仍报 unknown flag；`%`/non-finite/non-number/空串等原句保留并点值。",
+  "P2（R70 评审 P2-1/2-2/2-4 与 P3-1）：数字与计数叙事更正。fixture `plot-grid --width 600 --ncol 1` 正确值为 base `canvas 600×416 / cell 552×368 / s 2.556` → new `canvas 600×400 / cell 585.600×390.400 / s 2.711`（旧写 552×441.6→518.4×403.2 / 5.52→5.184 有误）；`src/layout_tests.rs` R70 实际新增 4 条（非 +10），R70 共 +14 = 4 layout + 4 margin_tests + 6 selftest，R70b 再 +2 main 测试 ⇒ 总数 `856 = 511 lib + 79 main + 266 selftest`（R19/R57/R64b/R67 快照同步）。`R70/meta.toml` 改数字/计数/旧证据 note；`R70/test.py` C2 去掉 `-1`/`1,2` 值豁免并加多逗号/负列表用例（67 checks）。",
+  "P2（R70 评审 P2-3）+ 顺手小修：R69 安装器遗留如实登记。`ARCHITECTURE/install.md:63,101` 改为 frontmatter 结构检查、ASCII 空白 trim、不做 UTF-8 校验，并注明完整 UTF-8+Unicode trim 契约由 `svg_grid style --list-*` 承担、差异登记为 R69 评审 P1-2；`R69/meta.toml:47` 把「待 R70 修正」改为「R70 未修，R70b 仅做文档如实并登记为遗留」。顺手补低风险守卫：`install.sh:style_problem` 与 `scripts/install-from-source.sh:style_problem` 对不可读风格文件返回结构化 `unreadable`（不再抛 raw `awk: fatal`），两套安装器测试加用例（`tests/test-install.sh` 62 checks、`tests/test-install-release.sh` 80 checks）。`install.ps1` 未改（无 pwsh 验证），UTF-8/Unicode 空白/非事务/symlink/broken pipe/FIFO/相对 HOME 登记为遗留（见报告 §6）。",
+  "证据：新 `docs/PITFALLS/round-data/R70b/{test.py,meta.toml}`（63 checks，A/B/C/D/E/T：空段 fail-closed；值点名与负 token；旧 flag lenient 回归；数字/计数/文档；安装器 unreadable 与两套测试；对 base `/tmp/r70_before_bin` 有牙）；`R70/test.py` 保留并收紧 C2（67 checks）。三模式：R70b 默认 63 pass/0 fail rc=0、pin 37 pass/26 fail rc=1、`SVG_GRID_BIN=/nope` rc=2；R70 默认 67/0 rc=0、pin 25/42 rc=1、nope rc=2。旧证据主树实跑 28/70 绿（4 MISSING：R62b/R64b/R66b/R70b），红为 /tmp 重置后引脚/基线缺失。",
+]
+
+closures = [
+  { finding = "R70b-F1", tier = "代码" },
+  { finding = "R70b-F2", tier = "代码" },
+  { finding = "R70b-F3", tier = "代码" },
+  { finding = "R70b-F4", tier = "文档" },
+  { finding = "R70b-F5", tier = "文档" },
+  { finding = "R70b-F6", tier = "文档" },
+  { finding = "R70b-F7", tier = "文档" },
+  { finding = "R70b-F8", tier = "文档" },
+  { finding = "R70b-F9", tier = "文档" },
+  { finding = "R70b-F10", tier = "文档" },
+  { finding = "R70b-F11", tier = "文档" },
+  { finding = "R70b-F12", tier = "代码" },
+  { finding = "R70b-F13", tier = "代码" },
+  { finding = "R70b-F14", tier = "代码" },
+  { finding = "R70b-F15", tier = "代码" },
+  { finding = "R70b-F16", tier = "检查" },
+  { finding = "R70b-F17", tier = "检查" },
+  { finding = "R70b-F18", tier = "文档" },
+  { finding = "R70b-F19", tier = "文档" },
+  { finding = "R70b-F20", tier = "文档" },
+  { finding = "R70b-F21", tier = "文档" },
+]
+
+run_before = [
+  "R3", "R4", "R5", "R6", "R7", "R10", "R11", "R25", "R28", "R29", "R30", "R31",
+  "R32", "R33", "R34", "R35", "R38", "R40", "R41", "R44", "R45", "R46", "R48",
+  "R49", "R53", "R55", "R57", "R70",
+]
+
+touched = [
+  { round = "R19", why = "BASELINE 854→856、COUNTS main 77→79，注释补 R70 +4 layout 更正与 R70b +2 main 测试" },
+  { round = "R57", why = "测试总数快照 854/511/77/266 → 856/511/79/266（A 族文档与精确相等断言同步）" },
+  { round = "R64b", why = "BASELINE main 77→79" },
+  { round = "R67", why = "D 族 gate 全树期望 PASS 854→856" },
+  { round = "R70", why = "R70/test.py C2 去值豁免并加多逗号/负列表用例；R70/meta.toml 改正确 fixture 数字、+4 layout 计数、67 checks/25+42、856 计数与旧证据 28/70 如实说明" },
+  { round = "R69", why = "R69/meta.toml note 把「待 R70 修正」改为「R70 未修，R70b 仅做文档如实并登记为遗留」（install.md 同步如实；install.ps1 未改）" },
+]
+
+note = """
+为什么认定同类：R70 对抗评审裁定 PASS（有条件）：2 条 P1（多逗号空段 fail-open、负值/错个数文案不点名值）+ 4 条 P2（数字/计数叙事、R69 安装器遗留、R70 证据豁免）+ 3 条 P3（账本锚点、02a 例压缩、旧证据复现）都指向同一轮 R70 收口交付；R70b 只做收尾，不改百分比语义/联立/字母带/doctor。
+根因（已证）：`parse_f32_list` 对空段 `.filter` 静默丢弃，`parse_margins` 未再查；负值/个数句只写规则没拼值；R70 记录时把 `--plot-margin` 可选值分支 251-265 当成 `parse_margins` 锚点；fixture 数字在 R70 报告中凭记忆写错；R70 证据 C2 对 -1/1,2 给了值豁免。
+怎么修：新增 `parse_f32_list_strict` 仅 `--plot-margin` 用，旧 flag 保持 lenient 并有回归测试；所有 margin usage 句补 `got "...\"`，负列表 token 由 `is_number_list_token` 送进校验；测试/证据/文档数字与 R69 遗留一次性更正；账本旧行不改，R70b finding 以 `related` 挂 R70-F2/F6/F8 并写更正。
+不弄坏前面：R3–R7/R10/R11/R25/R28–R35/R38/R40/R41/R44–R46/R48/R49/R53/R55/R57/R70 实跑绿；R19/R57/R64b/R67 只精确更新计数；R8/R9 预存超限红与 base 同；`R70/test.py` 默认 67/0、pin 25/42。
+旧证据主树实跑 28/70 绿（38 红为 /tmp 重置后引脚/基线缺失，4 MISSING：R62b/R64b/R66b/R70b，harness sed 对 b 结尾目录名未剥前缀致路径双拼）；R70 当时 31/69 与 base 26/68 的差来自环境，不改断言。
+"""
+
+how_to_run = """
+cd <repo> && python3 docs/PITFALLS/round-data/R70b/test.py                          # rc=0（63 checks；A/B/C/D/E/T）
+SVG_GRID_PIN_BIN=/tmp/r70_before_bin python3 docs/PITFALLS/round-data/R70b/test.py  # 有牙：37 pass / 26 fail rc=1
+SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R70b/test.py                    # 缺二进制 rc=2
+# E 族实跑 tests/test-install.sh（62）与 tests/test-install-release.sh（80）；E4 用临时 HOME/prefix 调 install-from-source.sh --check
+"""

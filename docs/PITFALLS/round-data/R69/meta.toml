@@ -44,7 +44,7 @@ note = """
 运行时现场读数据根的 `style/{assembly,draw}/*.md` 是用户侧唯一入口，而安装器负责把仓库里
 `docs/plot-style-examples/style1/default-{assembly,draw}.md` 放进数据根。CLI 的 frontmatter 契约（首行 ---、闭合 ---、name/description 非空、UTF-8、仅小写 .md）是权威口径；
 R69 的 shell/ps1 `--check` 只做 frontmatter 结构检查（不校验 UTF-8，空白裁剪按 ASCII），此处曾误写
-“三处必须按同一契约（含 UTF-8）”，该过强表述待 R70 修正（install.md 与 meta 同时改）。
+“三处必须按同一契约（含 UTF-8）”，该过强表述 R70 未修，R70b 仅做文档如实（ARCHITECTURE/install.md 与 R69 本 meta 同步更正）并登记为遗留（修法见 R70b 报告 §6）。
 设计选择：CLI 的 style 逻辑全部放进 src/cli/style.rs，纯函数接受 root 便于单测；parse.rs 只保留
 最小委托分支并保持 ≤20000 B（19991→19897）；--view 用 print! 逐字节输出不追加换行；
 --list 遇不合规 md 仍输出合规项但 rc=2（fail-closed）；HOME/USERPROFILE 缺失/相对按配置错误 rc=3

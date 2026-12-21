@@ -9,7 +9,7 @@ family = [
   "P1：doctor 同步（`src/cli/doctor/run.rs:243`、`:260`）：默认 24 pt 失效，stage 2 改为画布=面板自然尺寸并显式 `--plot-margin 0`（s=1，不依赖取整/48 pt）：`doctor` 57 pass/0 fail/1 skip；`doctor --json` 逐 fixture verdict/step/codes/problems 与 base 完全一致，仅 ms、svg/png 字节数（画布小 48 pt）与 5 个 fixture 的 ink_pixels ±1/±14 差，逐条解释；`help.rs:142`、`doctor/natural.rs`、`doctor/mod.rs:49` 文案同步。",
   "P1：CLI/帮助/解析体积：`src/cli/parse.rs` 原 19897 B（限 20000）=> 纯辅助函数（canonical/is_flag_like/take_value/parse_f32/parse_f64/non_negative/count/parse_f32_list）搬到新 `src/cli/args_helpers.rs`（3319 B），parse.rs 18746 B；`parse_margins:437` 百分比解析+% 后缀/负数/个数错，裸 flag 可选值分支 `:246-265`（对照 `--labels` 可选值）；新增 `src/cli/margin_tests.rs`（4 条）与 `tests/selftest/compose/r70.rs`（6 条）；旧非零 margin 测试按百分比换算（transform 5/10→5/90%,10/120%；labels top40→5%；plot_grid 20/30/40/10→12.5/15/25/5%；cli 1,2,3,4→0.01..0.04；labels `--plot-margin 1` 维持语义用 1% 等价；所有结构体字面量补 `auto_label_top: None` 共 64 处）；测试总数 840→854（lib 511+main 77+selftest 266）。",
   "P1：W5 措辞（`src/warnings/labels.rs:52/55/132/133`、`src/warnings/mod.rs:160 NOTE_LABEL_CLIP`）：旧 `top >= label size` 绝对句改为 `omit --plot-margin (default 1.2%) to reserve the band, or enlarge top %` / `enlarge --plot-margin top (percent of height)`；`ARCHITECTURE/layout.md:17-20/38-39` 改百分比+字母带联立公式；`ARCHITECTURE/cli.md` 增设 --plot-margin 契约与 doctor 句；`ARCHITECTURE/warnings.md` 2.4% 数值；指南 `02a_svg_grid_assembly.md` 改百分比/默认 1.2/字母带/行调用示例并压缩 21568→19972 B（≤20000），两副本 `diff -rq` 空。",
-  "P1：证据 `docs/PITFALLS/round-data/R70/test.py`（60 checks，A/B/C/D/T 五族：--plan+SVG 几何 oracle；d1render 像素 bbox oracle；fail-closed；doctor/help/docs；对 base 二进制 `/tmp/r70_before_bin` 有牙），`meta.toml`；旧证据同步：R13/R38/R25 改百分比等价参数，R32 改 R68 基线 hash（默认 margin 变化），R63/R67 对 plot-grid 加显式 `--plot-margin 0` 保住 0 字节对比，R19/R57/R64b/R67 计数 854/511/77/266；R8/R9 仍因预存 `traced.rs 49915 B` 红，其余预存红同 base；语料 `convert` 231 文件 0 差，plot-grid 默认 58/58 预期差（600×416→600×400、cell 552×441.6→518.4×403.2），`--plot-margin 0` 57/57 字节 0 差；5 条变异实跑全红（见报告 §6）。",
+  "P1：证据 `docs/PITFALLS/round-data/R70/test.py`（67 checks，A/B/C/D/T 五族：--plan+SVG 几何 oracle；d1render 像素 bbox oracle；fail-closed 含多逗号空段与逐条值点名；doctor/help/docs；对 base 二进制 `/tmp/r70_before_bin` 有牙），`meta.toml`；旧证据同步：R13/R38/R25 改百分比等价参数，R32 改 R68 基线 hash（默认 margin 变化），R63/R67 对 plot-grid 加显式 `--plot-margin 0` 保住 0 字节对比，R19/R57/R64b/R67 计数 854/511/77/266（R70b 后为 856/511/79/266）；R8/R9 仍因预存 `traced.rs 49915 B` 红，其余预存红同 base；语料 `convert` 231 文件 0 差，plot-grid 默认 58/58 预期差（600×416→600×400、cell 552×368→585.6×390.4、s 2.556→2.711；R70b 更正：原写 552×441.6/518.4×403.2/5.52 有误，正确见上），`--plot-margin 0` 57/57 字节 0 差；5 条变异实跑全红（见报告 §6）。",
 ]
 
 closures = [
@@ -35,7 +35,7 @@ run_before = [
 
 touched = [
   { round = "R13", why = "--plot-margin 24 绝对值改为百分比等价 9.677419354839% of 248=24 px（干净路径仍 0 字节 stderr）" },
-  { round = "R19", why = "BASELINE 840→854，COUNTS 511/77/266，补 R70 +4 CLI/+10 layout/+6 selftest 注释" },
+  { round = "R19", why = "BASELINE 840→854，COUNTS 511/77/266，补 R70 +4 CLI/+4 layout/+6 selftest 注释（R70b 更正：layout 实际 +4 不是 +10）" },
   { round = "R25", why = "--plot-margin 2 绝对值改为四值 2,2,5,2（上下 1.6/4 px、左右 2 px），W1/W2/W5 仍触发" },
   { round = "R32", why = "tagged 基线 hash 更新（默认 plot-grid margin 由 24 pt 变 1.2%，回退后可复现）" },
   { round = "R38", why = "--plot-margin 24 绝对换算为四值百分比（20.930233/16.216216），坐标打印 24.000/5.000 相应断言" },
@@ -52,17 +52,18 @@ fail-closed、自动字母带联立、doctor 保持 s=1、帮助/文档/测试/�
 Margins 字段保留 `top/right/bottom/left` 但改存轴比例（0.012=1.2%），新增 `percent()`/`default_percent()`，
 `uniform()` 改比例语义，无绝对 pt 兼容窗；`auto_label_top: Option<f32>` 贯穿三个 spec；裸 `--plot-margin`
 按未显式给处理（仍自动留字母带）；`%` 后缀 usage 错点名 flag+值；医生改传 `--plot-margin 0` 且自然尺寸。
-证据：R70/test.py 60 checks（默认 60 pass/0 fail；base 27 pass/33 fail；缺二进制 rc=2）。变异 5 条实跑全红。
-语料：convert 231/231 字节 0 差；fixtures plot-grid 默认 58/58 预期差（H 416→400、cell 552×441.6→518.4×403.2）；
---plot-margin 0 57/57 字节 0 差。旧证据 31/69 绿（R70 OK），预存红同 base（R3/R10/R11/R48 在 base 因副本/flaky
-偶红，本轮绿）。报告：docs/PITFALLS/blocker-svg_grid-plot-margin-percent.md（commit1）；issue #9。
+证据：R70/test.py 67 checks（默认 67 pass/0 fail；base 25 pass/42 fail；缺二进制 rc=2；R70b 收紧 C2 去豁免并加多逗号用例）。R70 变异 5 条实跑全红。
+语料：convert 231/231 字节 0 差；fixtures plot-grid 默认 58/58 预期差（H 416→400、cell 552×368→585.6×390.4、s 2.556→2.711；R70b 更正：原写 552×441.6/518.4×403.2/5.52 有误，正确见上）；
+--plot-margin 0 57/57 字节 0 差。旧证据 R70 当时 31/69 绿（R70 OK），预存红同 base（R3/R10/R11/R48 在 base 因副本/flaky
+偶红，本轮绿）。R70b 于 /tmp 重置后主树实跑 28/70 绿（R3–R7/R10/R11/R25/R28–R35/R38/R40/R41/R44–R46/R48/R49/R53/R55/R57/R70）；
+38 红为 /tmp 引脚/基线/渲染器缺失；4 MISSING（R62b/R64b/R66b/R70b，脚本 sed 对 b 结尾目录名未剥前缀致路径双拼），与 31/69 的差来自 /tmp 重置。报告：docs/PITFALLS/blocker-svg_grid-plot-margin-percent.md（commit1）；issue #9。
 commit2 git rm 报告并 ran.txt 记 R70 OK。只读未改：PROGRESS.md / ARCHITECTURE.md / INSTRUCTIONS.md /
 docs/nh-figure/**；残留只读旧句已在报告登记。
 """
 
 how_to_run = """
-cd <repo> && python3 docs/PITFALLS/round-data/R70/test.py                          # rc=0（60 checks；A/B/C/D/T）
-SVG_GRID_PIN_BIN=/tmp/r70_before_bin python3 docs/PITFALLS/round-data/R70/test.py  # 有牙：27 pass / 33 fail rc=1
+cd <repo> && python3 docs/PITFALLS/round-data/R70/test.py                          # rc=0（67 checks；A/B/C/D/T）
+SVG_GRID_PIN_BIN=/tmp/r70_before_bin python3 docs/PITFALLS/round-data/R70/test.py  # 有牙：25 pass / 42 fail rc=1
 SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R70/test.py                    # 缺二进制 rc=2
 # D 族 B 族需要 /tmp/d1_eval/render/target/release/d1render + fontlib（可缺省时 fail-closed rc=2）
 """

@@ -62,18 +62,14 @@ fn a_bare_plot_margin_is_the_default_and_not_given() {
     assert_eq!(args.plot_margin.top, 0.012);
     assert!(!args.plot_margin_given);
 
-    // A negative number is still a value (not a flag), so it is rejected.
+    // A negative number is still a value (not a flag), so it is rejected and
+    // named (R70b).
     let error = usage(&["--plot-margin", "-1"]);
-    assert!(
-        error.message().contains("--plot-margin"),
-        "{}",
-        error.message()
-    );
-    assert!(
-        error.message().contains("non-negative"),
-        "{}",
-        error.message()
-    );
+    let message = error.message();
+    assert!(message.contains("--plot-margin"), "{message}");
+    assert!(message.contains("non-negative"), "{message}");
+    assert!(message.contains("got \"-1\""), "{message}");
+    assert!(message.contains("--help"), "{message}");
 
     // `--plot-margin --plot-margin 2` : the first is bare, the second sets 2 %.
     let args = plot_grid(&["--plot-margin", "--plot-margin", "2"]);
@@ -98,13 +94,27 @@ fn a_percent_suffix_is_a_usage_error_naming_flag_and_token() {
 }
 
 #[test]
-fn malformed_lists_are_usage_errors_naming_the_flag() {
-    for value in ["1,2", "1,2,3", "abc", "1,,2"] {
+fn malformed_lists_are_usage_errors_naming_the_flag_and_value() {
+    for value in ["1,2", "1,2,3", "1,2,3,4,5", "abc", "1,,2"] {
         let error = usage(&["--plot-margin", value]);
+        let message = error.message();
+        assert!(message.contains("--plot-margin"), "{value:?}: {message}");
         assert!(
-            error.message().contains("--plot-margin"),
-            "{value:?} must name the flag: {}",
-            error.message()
+            message.contains(&format!("got \"{value}\"")),
+            "{value:?} must name the value: {message}"
+        );
+        assert!(message.contains("--help"), "{value:?}: {message}");
+    }
+    // A negative value inside a four-value list names that token, not the whole
+    // list and not `unknown flag` (R70b).
+    for value in ["-1,2,3,4", "1,-2,3,4"] {
+        let error = usage(&["--plot-margin", value]);
+        let message = error.message();
+        assert!(message.contains("--plot-margin"), "{value:?}: {message}");
+        assert!(message.contains("non-negative"), "{value:?}: {message}");
+        assert!(
+            message.contains("got \"-1\"") || message.contains("got \"-2\""),
+            "{value:?} must name the negative token: {message}"
         );
     }
     // `--plot-margin 60,50,0,0` is a valid (if extreme) four-value request: the
@@ -119,4 +129,54 @@ fn malformed_lists_are_usage_errors_naming_the_flag() {
         ),
         (0.6, 0.5, 0.0, 0.0)
     );
+}
+
+#[test]
+fn empty_segments_are_usage_errors_naming_the_flag_and_value() {
+    for value in [
+        "1,2,,3,4",
+        ",1,2,3,4",
+        "1,2,3,4,",
+        "1,2, ,3,4",
+        "1,2,   ,3,4",
+    ] {
+        let error = usage(&["--plot-margin", value]);
+        let message = error.message();
+        assert_eq!(error.exit_code(), 2, "{value:?}: {message}");
+        assert!(message.contains("--plot-margin"), "{value:?}: {message}");
+        assert!(
+            message.contains(&format!("got \"{value}\"")),
+            "{value:?} must name the value: {message}"
+        );
+        assert!(message.contains("--help"), "{value:?}: {message}");
+    }
+    // The empty string keeps its old rule sentence, now also naming the value.
+    let error = usage(&["--plot-margin", ""]);
+    let message = error.message();
+    assert!(message.contains("--plot-margin"), "{message}");
+    assert!(message.contains("at least one number"), "{message}");
+    assert!(message.contains("got \"\""), "{message}");
+    assert!(message.contains("--help"), "{message}");
+}
+
+#[test]
+fn other_list_flags_keep_their_legacy_empty_segment_behavior() {
+    // R70b only tightens `--plot-margin`: `--label-x/--label-y/--hjust/--vjust`
+    // still drop empty segments exactly as before, and their empty-string
+    // rejection is unchanged.
+    let args = plot_grid(&["--label-x", "1,,2", "--hjust", "0,,1", "--vjust", "1,"]);
+    assert_eq!(args.label_x, vec![1.0, 2.0]);
+    assert_eq!(args.label_hjust, vec![0.0, 1.0]);
+    assert_eq!(args.label_vjust, vec![1.0]);
+    for flag in ["--label-x", "--label-y", "--hjust", "--vjust"] {
+        let error = usage(&[flag, ""]);
+        assert!(
+            error.message().contains(flag) && error.message().contains("at least one number"),
+            "{flag} empty value: {}",
+            error.message()
+        );
+    }
+    // `--rel-*` still uses the lenient list and its own positive check.
+    let args = plot_grid(&["--rel-widths", "1,,2"]);
+    assert_eq!(args.rel_widths, vec![1.0, 2.0]);
 }

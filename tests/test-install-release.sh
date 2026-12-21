@@ -235,6 +235,15 @@ printf 'bad\n' > "$home_style/assembly/default.md"
 run_install "$fake" --prefix "$prefix" --check
 expect_status 2 "--check when a default style is malformed"
 expect_contains "$out" "styles:    default assembly style first line must be --- at $home_style/assembly/default.md" "--check reports malformed style frontmatter"
+
+# Unreadable style file => --check rc 2 with a structured reason, not a raw awk error.
+cp "$fake/raw/docs/plot-style-examples/style1/default-assembly.md" "$home_style/assembly/default.md"
+chmod 000 "$home_style/assembly/default.md"
+run_install "$fake" --prefix "$prefix" --check
+expect_status 2 "--check when a default style is unreadable"
+expect_contains "$out" "styles:    default assembly style unreadable at $home_style/assembly/default.md" "--check reports unreadable style"
+expect_not_contains "$err" "awk:" "--check unreadable style has no raw awk error"
+chmod 644 "$home_style/assembly/default.md"
 cp "$fake/raw/docs/plot-style-examples/style1/default-assembly.md" "$home_style/assembly/default.md"
 
 latest_tag="v0.2.0"

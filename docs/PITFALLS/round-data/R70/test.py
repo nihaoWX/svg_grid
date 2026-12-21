@@ -402,19 +402,28 @@ def family_c():
               and not out.exists() and "invalid input" in err,
               "C1 fail-closed %s: rc=2, names flag+percent, no output" % label,
               (result.returncode, err[:200], out.exists()))
-    for value, needle in [
-        ("1.2%", "without a '%' sign"), ("-1", "non-negative"),
-        ("1,2", "one percentage or four"), ("", "at least one number"),
-        ("inf", "finite"), ("nan", "finite"), ("10,foo,20,30", 'got "foo"'),
+    for value, needle, shown in [
+        ("1.2%", "without a '%' sign", "1.2%"),
+        ("-1", "non-negative", "-1"),
+        ("1,2", "one percentage or four", "1,2"),
+        ("", "at least one number", 'got ""'),
+        ("inf", "finite", "inf"),
+        ("nan", "finite", "nan"),
+        ("10,foo,20,30", 'got "foo"', "foo"),
+        ("1,2,,3,4", "empty value", "1,2,,3,4"),
+        (",1,2,3,4", "empty value", ",1,2,3,4"),
+        ("1,2,3,4,", "empty value", "1,2,3,4,"),
+        ("1,2, ,3,4", "empty value", "1,2, ,3,4"),
+        ("-1,2,3,4", "non-negative", "-1"),
+        ("1,-2,3,4", "non-negative", "-2"),
+        ("1,2,3,4,5", "one percentage or four", "1,2,3,4,5"),
     ]:
         result, out = plot(["--width", "1000", "--plot-margin", value], "c_usage")
         err = result.stderr
-        quoted = (value in err or value in ("-1", "1,2")
-                  or (value == "10,foo,20,30" and '"foo"' in err))
+        quoted = shown in err
         check(result.returncode == 2 and "--plot-margin" in err and needle in err
               and quoted and not out.exists() and "run `svg_grid --help`" in err,
-              "C2 usage %r: rc=2, names flag/%s, no output" % (
-                  value, "value" if value in err else "rule"),
+              "C2 usage %r: rc=2, names flag+value (%s), no output" % (value, shown),
               (result.returncode, err[:200]))
     result, out = plot(["--width", "1200", "--gap", "1200", "--ncol", "2"], "c_gap")
     err = result.stderr

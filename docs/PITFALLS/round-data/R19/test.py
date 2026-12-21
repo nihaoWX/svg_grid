@@ -48,7 +48,7 @@ ENTRY_LIMIT = 4500                                 # 门面（main.rs）要薄
 # 这是**上一轮的精确计数**：任何一轮增删测试都必须在同一轮更新这里，否则本条立刻红。
 # （R55 曾把恒假的等式换成下限 190/60/57/73，于是删掉 579 条里的 388 条仍全绿——R55 评审
 # P1-1 用 gate_demo.py 实测；R57 按该评审改回精确相等，并把快照更新到本轮真实值。）
-BASELINE = 854                                     # `cargo test --offline` 的用例总数（精确相等）
+BASELINE = 856                                     # `cargo test --offline` 的用例总数（精确相等）
 # R59 增 10 条 lib 测试 ⇒ 341→351；R60 增 16 条（tests_r60.rs）并删 1 条旧的位移测试
 # ⇒ 351→366（本轮同样靠这条变红提醒更新）。R62 把 defs.rs 的 5 条 R46 断言搬进
 # tests_r62.rs（移动不是删除），另加 domains 4 + 内容域 7 + ellipse 6 + D 契约 3 + scan 1
@@ -69,10 +69,12 @@ BASELINE = 854                                     # `cargo test --offline` 的�
 # selftest 236，总数 789 = 491 + 62 + 236。
 # R69 加 11 条 style 单测（src/cli/style/tests.rs）与 7 条 selftest（tests/selftest/style/mod.rs）
 # ⇒ main 62→73、selftest 253→260，总数 840 = 507 + 73 + 260。
-# R70 加 4 条 CLI margin 单测（src/cli/margin_tests.rs）+ 10 条 layout 百分比/联立/校验测试
+# R70 加 4 条 CLI margin 单测（src/cli/margin_tests.rs）+ 4 条 layout 百分比/联立/校验测试（R70b 更正：原写 +10，实际 4 条）
 # （src/layout_tests.rs）+ 6 条 selftest（tests/selftest/compose/r70.rs）
 # ⇒ lib 507→511、main 73→77、selftest 260→266，总数 854 = 511 + 77 + 266。
-COUNTS = {"unittests src/lib.rs": 511, "unittests src/main.rs": 77,
+# R70b 加 2 条 main 单测（src/cli/margin_tests.rs 空段 fail-closed 与旧 flag 零行为变化回归）
+# ⇒ main 77→79，总数 856 = 511 + 79 + 266。
+COUNTS = {"unittests src/lib.rs": 511, "unittests src/main.rs": 79,
           "tests/selftest/main.rs": 266}
 # `tests/` 下允许存在的**非测试目标**目录：语料 + 历史资产（不是本轮引入的，也不装 main.rs）。
 # `user_tests/` 是用户按 INSTRUCTIONS.md 放的"真实使用体验"语料（2026-11-22 起），

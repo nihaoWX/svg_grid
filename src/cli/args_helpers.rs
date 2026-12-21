@@ -102,3 +102,26 @@ pub(super) fn parse_f32_list(flag: &str, value: &str) -> Result<Vec<f32>, CliErr
     }
     Ok(values)
 }
+
+/// Strict sibling of [`parse_f32_list`] for `--plot-margin` (R70b): every
+/// comma-separated segment must be a number — an empty segment (leading,
+/// trailing, doubled, or whitespace-only) is a usage error naming the flag and
+/// the raw list instead of being silently dropped. The old callers keep the
+/// lenient [`parse_f32_list`] unchanged.
+pub(super) fn parse_f32_list_strict(flag: &str, value: &str) -> Result<Vec<f32>, CliError> {
+    if value.trim().is_empty() {
+        return Err(CliError::usage(format!(
+            "{flag} must be a comma-separated list containing at least one number, got {value:?}"
+        )));
+    }
+    if value.split(',').any(|part| part.trim().is_empty()) {
+        return Err(CliError::usage(format!(
+            "{flag} must not contain an empty value between commas, got {value:?}"
+        )));
+    }
+    value
+        .split(',')
+        .map(str::trim)
+        .map(|part| parse_f32(flag, part))
+        .collect()
+}

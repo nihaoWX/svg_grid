@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use svg_grid::{InputNormalize, Margins, SvgInput};
 
 use super::args_helpers::{
-    count, is_flag_like, non_negative, parse_f32, parse_f32_list, parse_f64, positive_f32,
-    positive_f64, take_value,
+    count, is_flag_like, non_negative, parse_f32, parse_f32_list, parse_f32_list_strict, parse_f64,
+    positive_f32, positive_f64, take_value,
 };
 use super::CliError;
 
@@ -250,7 +250,7 @@ fn parse_plot_grid(rest: &[String]) -> Result<PlotGridArgs, CliError> {
         // a flag (including a negative number) is parsed and validated as before.
         if flag == "--plot-margin" {
             match rest.get(index + 1) {
-                Some(value) if !is_flag_like(value) => {
+                Some(value) if !is_flag_like(value) || is_number_list_token(value) => {
                     args.plot_margin = parse_margins(flag, value)?;
                     args.plot_margin_given = true;
                     index += 2;
@@ -444,10 +444,14 @@ fn parse_margins(flag: &str, value: &str) -> Result<Margins, CliError> {
             "{flag} takes percentages without a '%' sign (e.g. 1.2), got {bad:?}"
         )));
     }
-    let values = parse_f32_list(flag, value)?;
-    if values.iter().any(|value| *value < 0.0) {
+    let values = parse_f32_list_strict(flag, value)?;
+    if let Some(bad) = value
+        .split(',')
+        .map(str::trim)
+        .find(|part| part.parse::<f32>().is_ok_and(|value| value < 0.0))
+    {
         return Err(CliError::usage(format!(
-            "{flag} values must be non-negative (percent of the canvas axis)"
+            "{flag} values must be non-negative (percent of the canvas axis), got {bad:?}"
         )));
     }
     match values.as_slice() {
@@ -459,9 +463,28 @@ fn parse_margins(flag: &str, value: &str) -> Result<Margins, CliError> {
             left: *left / 100.0,
         }),
         _ => Err(CliError::usage(format!(
-            "{flag} must be one percentage or four comma-separated percentages: top,right,bottom,left"
+            "{flag} must be one percentage or four comma-separated percentages: top,right,bottom,left, got {value:?}"
         ))),
     }
+}
+
+/// A negative list token such as `-1,2,3,4` is a value for `--plot-margin`, not
+/// a flag: `is_flag_like` only exempts a lone negative number, so without this
+/// the list became `unknown flag "-1,2,3,4"` instead of naming the negative
+/// percentage. Unknown `-x` flags still fall through to the bare flag default.
+/// A trailing `%` is stripped so `-1.2%` reaches the percent-sign usage error
+/// instead of `unknown flag` (still rc=2 either way, but the message names the flag).
+fn is_number_list_token(token: &str) -> bool {
+    token.starts_with('-')
+        && canonical(token).is_none()
+        && token.split(',').next().is_some_and(|first| {
+            let first = first.trim();
+            first
+                .strip_suffix('%')
+                .unwrap_or(first)
+                .parse::<f32>()
+                .is_ok()
+        })
 }
 
 /// A spacer input: `--input none` / `--input null` (cowplot's `NULL`), or `--spacer`.

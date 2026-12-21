@@ -90,6 +90,7 @@ on_path() {
 
 style_problem() { # <file>: print one problem when the style frontmatter is invalid; empty when OK
   if [ ! -e "$1" ]; then printf 'missing'; return; fi
+  if [ ! -r "$1" ]; then printf 'unreadable'; return; fi
   if [ ! -s "$1" ]; then printf 'empty'; return; fi
   awk '
     function trim(v) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", v); return v }

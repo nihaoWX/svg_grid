@@ -119,6 +119,10 @@ style_problem() { # <file>: print one problem line when the style frontmatter is
     printf 'missing'
     return
   fi
+  if [ ! -r "$1" ]; then
+    printf 'unreadable'
+    return
+  fi
   if [ ! -s "$1" ]; then
     printf 'empty'
     return
