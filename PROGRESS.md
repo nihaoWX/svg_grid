@@ -5,7 +5,7 @@
   `default-assembly.md`/`default-draw.md` 同步到数据根 `~/svg_grid/style/{assembly,draw}/`；③ `--plot-margin`
   按百分比（默认四边 1.2%、累积、裸值取默认、显式也按百分比）；④ `<text>` 字号随画布放缩（只缩文字，
   图形/转曲不动）；⑤ 输出三种 `<g>`（`svg_grid-panelN`/`labelsN`/`cellN`）与 XML 缩进；⑥ 白底 rect 保留。
-  `docs/nh-figure` 由用户维护、只读。**R1–R70b 已入账**（`round-data/R3…R70b`）。
+  `docs/nh-figure` 由用户维护、只读。**R1–R70b 已入账**（`round-data/R3…R70b`）。R71 进行中（`<text>`/`<tspan>` font-size 随缩放）。
 - **主库 `src/`**：纯 SVG 组图器。支持图元 `circle/ellipse/rect/line/polyline/polygon/path/image/text/tspan`
   + `stroke-width` + `rotate(a,x,y)`；布局 cowplot 式（`--height` 可省、`--rel-*` 倍数、省略按面板纵横比、
   `--input none` 垫片、`rel_*` fail-closed）；`--normalize-input-max-side` 归一化；`convert/` 自 R42 起是
@@ -79,7 +79,12 @@
 
 # In Progress
 
-- 无（R70b 收尾后待派 R71 `<text>` 字号随画布放缩）。
+- **R71 `<text>` 字号随画布放缩**（用户 2026-12-19 需求：`<text>` 大小随 SVG 被放缩变化，视觉上像图片缩放；图形/转曲已经不动）。预研实测（d1render oracle）：
+  - 现状：`--width` 从 200→400 时 `<text x=10 y=50 font-size=12>` 的 x/y 按 s 重映射，`font-size` 恒 12（`xy/x/y/position/none` 五种策略全不缩）。源 100×80 → 200×160 的 `xy` text+circle 组合与"源图按 s 渲染"差 **xor 2953 maxdiff 239**。
+  - 修法方向：`font-size` 应按与几何同一策略缩放；**需先裁决 position/none 的语义**（`convert` 把每个 `<text>` 包进 `data-scale="position"`，`labels.rs:28` 的 panel letter 也是 `position`；`self_check.rs:191`/`:195` 要求 text/circle 必须在 position 组）。若 `position` 也缩字号，panel 字母和所有已转换面板文字会跟着变大（用户"文字大小随图缩放"可能正是要这个？）；若只 `xy/x/y` 缩，则 convert 包的 position 组里 font-size 仍不缩 ⇒ 用户 12-19 的 pandamap 图（convert 后自动包 position）仍不缩放 ⇒ 必须改 convert 的 tag 策略或让 position 缩字号。
+  - 需改位置：`src/transform/walk.rs:157-166`（现仅 `body` 才 `rewrite_scaled_length("font-size", LengthAxis::Uniform)`；注释 `:153-156` 与 `:40-44`、`src/transform/lengths.rs:163-229` length_scale_factor 对 Position/None 返回 None）、`src/transform/dispatch.rs:57-66`（text 只 rewrite_pair x/y）、`:67-77`（tspan 只 rewrite_axes x/y）、`:259-273`（stroke-width 统一处）、`src/convert/tag.rs:209-240` wrap_text_circles、`src/convert/mod.rs:39-42`、`src/convert/self_check.rs:191-198`、`src/convert/cli.rs:353-357`/`:370-382`、`src/labels.rs:28`（panel letter `data-scale="position"`，`font-size` 由 `--label-size` 的 `SizeSpec::resolve(canvas_width)` 算，已是画布比例 ⇒ 不应再乘 s）、`src/warnings/mod.rs:136-140` NOTE_FONT_SIZE（W1/W2 cause：现写"font-size is never rescaled (the tag protocol is position-only)"）、`ARCHITECTURE/tag-protocol.md:16`（"font-size 在任何策略下都不缩放"）、`ARCHITECTURE/layout.md:78-88`（§4 整节以"协议不缩放 font-size"为前提）、`ARCHITECTURE.md:61` 决策表、`ARCHITECTURE/warnings.md:72` W1 行、`docs/general-figure-guide/references/02a_svg_grid_assembly.md:62,97,136,143`、`docs/general-figure-guide/SKILL.md`、`src/normalize.rs:40-80`（GEOMETRY_ATTRS 含 font-size，normalize 已一起缩）。
+  - 测试现状：`src/transform/tests_r58.rs:492-530` 三条 `panel_text_font_size_is_never_scaled`/`panel_text_style_font_size_is_never_scaled`/`view_box_pattern_body_text_font_size_stays`（R71 必改）；`:437-488` 定义体 font-size 缩放测试；`docs/PITFALLS/round-data/R58/test.py:412`、`R25/test.py:302`；`src/convert/pipeline.rs:185-188` 断言 convert 产物包 position；`tests/selftest/compose/normalize.rs:50-58` 断言 normalize 后 font-size 12 不变。
+  - 渲染器：`/tmp/d1_eval/render/target/release/d1render IN.svg OUT.png SCALE`（SCALE 位置参数），必须 `D1_FONT_DIR=/home/nihao/bioagentforge/tools/svg_grid/fontlib`；oracle 脚本 `/tmp/r71probe/oracle.py`（render/load_png/ink/diff）；各向异性 `<g transform="scale(sx sy)">` 包源图。
 
 
 
