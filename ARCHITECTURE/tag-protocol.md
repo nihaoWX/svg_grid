@@ -12,8 +12,14 @@
 | 面板几何 | 画布盒：`viewBox`（4 个数，优先），否则根 `width`/`height` | 缺画布或尺寸非正 ⇒ **直接报错退出** |
 | 缩放策略 | `<g data-scale="xy\|x\|y\|position\|none">`（逐层继承，子级覆盖） | 默认 `none`：只平移不缩放，面板不适配格子 |
 
-策略语义：`xy` 坐标双向重映射、尺寸按 `sqrt(sx*sy)` 缩放；`position` 坐标重映射、**尺寸一律不变**；
-`none` 整块平移、内部坐标不重算。**`font-size` 在任何策略下都不缩放。**
+策略语义：`xy` 坐标双向重映射、尺寸按 `sqrt(sx*sy)` 缩放；`position` 坐标重映射、**文字（`font-size`/`textLength`）按
+`sqrt(sx*sy)` 缩放**，而点径/`stroke-width` 等尺寸不变；`none` 整块平移、内部坐标与尺寸都不重算。
+**文字缩放（R71 新契约）**：`<text>`/`<tspan>` 的 `font-size`（属性与 style）和 `textLength` 随几何一起缩放——
+`xy`/`position` 取几何平均 `sqrt(sx*sy)`（与 `xy` 下的 `stroke-width` 同规则）、`x` 取 `sx`、`y` 取 `sy`、`none` 不缩放；
+只乘**无量纲数值或带 `px` 后缀**的长度（后缀原样保留）；相对单位 `em`/`%` 等与无法解析的值**原样留下**（它们本已相对
+父字号，再乘会双重缩放），非有限值按 W7 原样保留。点径 `circle r`/`ellipse rx,ry`/`stroke-width` 在 `position`/`none`
+下仍不缩放。定义体（无 `viewBox` 的 pattern/mask/clipPath 等、user-space 单位）的 `font-size` 继续按宿主策略缩放
+（R58；`position`/`none` 宿主 ⇒ 定义体原样）。`convert` 出的 `<text>` 包在 `data-scale="position"` 里，所以也随格子缩放。
 
 **产物不含面板盒**：`convert` 与 `plot-grid` 的产物都不再发出任何
 `<rect data-panel-box="main" .../>`。老式手工输入若仍带这个隐藏 rect，作为**兼容输入**接受，
@@ -41,8 +47,9 @@
   `<image>`（matplotlib 的 colorbar 渐变、`imshow` 热图）**静默变白**。
 
 **主库不处理**（原样留在原坐标 ⇒ 版面错乱）：**任何非 `rotate` 的 `<g transform>`**。
-几何写在 CSS `style` 里的值**不重写**（例如 svglite 的 `stroke-width`）——唯一例外是
-`--normalize-input-max-side` 归一化时会一并缩放 `style` 里声明的长度与 `textLength`（见 `layout.md`）。
+几何写在 CSS `style` 里的值**不重写**（例如 svglite 的 `stroke-width`）——例外：`<text>`/`<tspan>` 的
+`style="font-size: …"` 随面板缩放（R71），以及 `--normalize-input-max-side` 归一化时会一并缩放 `style` 里声明的长度与
+`textLength`（见 `layout.md`）。
 
 ## 3. 分界原则（2026-09-28 R5 确立，取代旧的"主库只认协议图元"）
 

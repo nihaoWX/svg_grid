@@ -8,7 +8,7 @@ pub(crate) const HELP: &str = "\
 svg_grid — compose SVG panels into one grid figure.
 
 Each panel carries the tag protocol: `data-scale` groups mark how geometry follows the cell
-(panel geometry scales, text size / marker size / stroke width do not). The panel geometry
+(R71: panel geometry and text `font-size`/`textLength` scale with the cell; marker size, point radius and stroke width do not under `position`/`none`). The panel geometry
 defaults to the canvas box (viewBox, else root width/height); a legacy
 `<rect data-panel-box=\"main\" .../>` is accepted as compatibility input and stripped from
 every product.

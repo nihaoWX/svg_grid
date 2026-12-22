@@ -19,9 +19,9 @@
 use crate::convert::dom::{Element, Node};
 
 /// Length attributes the composer may rewrite. `font-size` and `textLength` are
-/// deliberately absent: the composer never rewrites them (`textLength` is
-/// rescaled by the kernel's `normalize` step), so this adapter must leave their
-/// `px` alone rather than silently changing behavior outside this fix.
+/// deliberately absent: the composer scales them (R71; `textLength` since R71
+/// too) with a suffix-preserving parser, so this adapter must leave their `px`
+/// alone rather than convert units here.
 const LENGTH_ATTRS: [&str; 14] = [
     "x",
     "y",

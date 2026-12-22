@@ -510,7 +510,8 @@ fn plot_grid_preserves_off_panel_title_inside_cell() {
     .unwrap();
 
     let combined = fs::read_to_string(&output).unwrap();
-    assert!(combined.contains(r#"<text x="100" y="10" font-size="12">Title</text>"#));
+    // R71: `position` panel text now scales with the cell (s=2), just like an image.
+    assert!(combined.contains(r#"<text x="100" y="10" font-size="24">Title</text>"#));
 
     let _ = fs::remove_file(input);
     let _ = fs::remove_file(output);

@@ -33,7 +33,21 @@ pub(crate) fn scale_length_report(
     factor: f32,
 ) -> (Option<String>, Vec<String>) {
     let mut kept = Vec::new();
-    let scaled = scale_length_inner(style, prop, factor, &mut kept);
+    let scaled = scale_length_inner(style, prop, factor, &mut kept, false);
+    (scaled, kept)
+}
+
+/// Like [`scale_length_report`], but for `font-size` (round-data/R71): relative
+/// units (`em`, `%`, …) are left verbatim because they are already relative to the
+/// parent font size — multiplying `120%` by the panel factor would double-scale.
+/// Only a unitless number or a `px` suffix is multiplied.
+pub(crate) fn scale_font_length_report(
+    style: &str,
+    prop: &str,
+    factor: f32,
+) -> (Option<String>, Vec<String>) {
+    let mut kept = Vec::new();
+    let scaled = scale_length_inner(style, prop, factor, &mut kept, true);
     (scaled, kept)
 }
 
@@ -42,6 +56,7 @@ fn scale_length_inner(
     prop: &str,
     factor: f32,
     kept: &mut Vec<String>,
+    absolute_only: bool,
 ) -> Option<String> {
     let mut out = String::with_capacity(style.len() + 8);
     let mut changed = false;
@@ -52,7 +67,7 @@ fn scale_length_inner(
             Some((declaration, remainder)) => (declaration, Some(remainder)),
             None => (rest, None),
         };
-        match rewrite_declaration(declaration, prop, factor, kept) {
+        match rewrite_declaration(declaration, prop, factor, kept, absolute_only) {
             Some(rewritten) => {
                 out.push_str(&rewritten);
                 changed = true;
@@ -81,18 +96,24 @@ fn rewrite_declaration(
     prop: &str,
     factor: f32,
     kept: &mut Vec<String>,
+    absolute_only: bool,
 ) -> Option<String> {
     let (name, value) = declaration.split_once(':')?;
     if name.trim() != prop {
         return None;
     }
-    let value = scale_value(value, factor, kept)?;
+    let value = scale_value(value, factor, kept, absolute_only)?;
     Some(format!("{name}:{value}"))
 }
 
 /// Scale every numeric token in a declaration value, preserving the separators
 /// (whitespace / commas) verbatim.
-fn scale_value(value: &str, factor: f32, kept: &mut Vec<String>) -> Option<String> {
+fn scale_value(
+    value: &str,
+    factor: f32,
+    kept: &mut Vec<String>,
+    absolute_only: bool,
+) -> Option<String> {
     let mut out = String::with_capacity(value.len() + 8);
     let mut changed = false;
     let mut rest = value;
@@ -111,7 +132,7 @@ fn scale_value(value: &str, factor: f32, kept: &mut Vec<String>) -> Option<Strin
             .find(|ch: char| ch.is_whitespace() || ch == ',')
             .unwrap_or(rest.len());
         let token = &rest[..token_len];
-        match scale_token(token, factor, kept) {
+        match scale_token(token, factor, kept, absolute_only) {
             Some(scaled) => {
                 out.push_str(&scaled);
                 changed = true;
@@ -131,7 +152,12 @@ fn scale_value(value: &str, factor: f32, kept: &mut Vec<String>) -> Option<Strin
 /// Multiply the numeric prefix of a length token by `factor`, keeping whatever
 /// follows (the unit, or a stray suffix) verbatim. Returns `None` for a token with
 /// no parseable numeric prefix.
-fn scale_token(token: &str, factor: f32, kept: &mut Vec<String>) -> Option<String> {
+fn scale_token(
+    token: &str,
+    factor: f32,
+    kept: &mut Vec<String>,
+    absolute_only: bool,
+) -> Option<String> {
     // Longest prefix (by character boundary) that parses as a number. `char_indices`
     // never yields `token.len()`, so the full-token case is handled separately.
     let (number_end, value) = match token.parse::<f32>() {
@@ -157,16 +183,17 @@ fn scale_token(token: &str, factor: f32, kept: &mut Vec<String>) -> Option<Strin
         kept.push(token.to_string());
         return None;
     }
+    let suffix = &token[number_end..];
+    if absolute_only && !(suffix.is_empty() || suffix == "px") {
+        // `em`/`%`/… are relative to the parent font size: leave the token alone.
+        return None;
+    }
     let scaled = value * factor;
     if !scaled.is_finite() {
         kept.push(token.to_string());
         return None;
     }
-    Some(format!(
-        "{}{}",
-        crate::format_number(scaled),
-        &token[number_end..]
-    ))
+    Some(format!("{}{}", crate::format_number(scaled), suffix))
 }
 
 #[cfg(test)]

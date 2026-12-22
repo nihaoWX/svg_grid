@@ -1,0 +1,62 @@
+id = "R71"
+date = "2026-12-22"
+verdict = "修复"
+
+family = [
+  "P1（用户 2026-12-19 报告「svg_grid对svg的文字处理有待提升」，tests/user_tests/2026-12-19/README.md）：`--width 2000` 与默认宽度的 pandamap 两面板图例：`<text>` 不随面板缩放，`position` 包裹的图例保持 16/10/9px 而几何放大 1.667 倍（d1render 像素证据：source 100×80 → cell 200×160、font-size=12，oracle `<g transform=\"scale(2 2)\">`，xy/position/style/tspan/textLength 修前 xor 519–551 / maxdiff 255 / ink 87 vs 327）。修法：新 `src/transform/text.rs` `text_scale_factor`（xy/position/Scale 几何平均 sqrt(sx*sy)，x/ScaleX→sx，y/ScaleY→sy，none→None）与 `rewrite_text_lengths`（font-size/textLength 属性 + 内联 style font-size；只乘无量纲或 px 后缀并保留后缀；em/% 等相对单位与不可解析值原样，非有限值 W7）；`src/transform/walk.rs:142-157` 对所有 `<text>`/`<tspan>` 调用（不再只 body）；`src/style.rs::scale_font_length_report` 相对单位不乘。",
+  "P1：契约与文档全面改为「文字随面板缩放（R71）」：`ARCHITECTURE/tag-protocol.md` 策略表去掉「font-size 在任何策略下都不缩放」，写明 xy/position 几何平均、x→sx、y→sy、none 不缩放、px 后缀保留、em/% 原样、定义体按宿主策略（viewBox pattern 与 position 宿主原样）；`ARCHITECTURE/layout.md` §4 重写（几何平均近似、各向异性不能精确、点径/描边在 position/none 仍不缩放、s≈1 最保真）；`ARCHITECTURE.md` 决策行改 R71 且 ≤20000 B；`ARCHITECTURE/warnings.md` W1/W2 行与 hint 159 字符；`src/warnings/mod.rs` NOTE_FONT_SIZE 改为 font-size/textLength scale with the panel（保留 are stretched 供 R9/R63）；`src/cli/help.rs`、`src/convert/{mod,traced,cli,units,finite}.rs` 注释与 hint；两套 guide（SKILL.md/01/02a，02a ≤20000 B）同步且 mirrors 相同。",
+  "P1：测试与旧证据计数同步。`src/transform/tests_r71.rs` 新增 13 条（策略表、xy/position/style/tspan/textLength/px、em/%、乱码原样、非有限 W7、position 下点径/描边不变）；`tests_r58.rs` 两条 never_scaled 原地改写为 scales_with_the_panel（xy 12→24、style 12px→24px），position pattern body 仍 12；`tests/selftest/compose/plot_grid.rs` 离格标题 position 12→24；`normalize.rs` 注释更正；总数 856→869 = 524 lib + 79 main + 266 selftest；R19/R57/R64b/R67/R70b 快照精确更新，`R25/test.py:342` 182→159 字符。",
+  "证据：新增 `docs/PITFALLS/round-data/R71/{test.py,meta.toml}`（80 checks，A/B/C/D/T 五族：CLI 属性、d1render 像素四列、用户 pandamap 端到端、文档/快照、对 `/tmp/r71_before_bin` 有牙）；三模式：默认 80 pass/0 fail rc=0、pin 59 pass/21 fail rc=1、`SVG_GRID_BIN=/nope` rc=2。变异 7 个实跑全红（position→None、xy 用 sx、style 不处理、textLength 只裸数、em 被乘、none 仍缩放、font-size 属性不处理）。corpus：237 `tests/**/*.svg` convert 字节 0 差（仅 report hint 文案变），58 fixtures `plot-grid --width 600 --ncol 1 --plot-margin 0` 2 个字节相同 + 1 个双方 rc=2 无输出（mathtext）、55 个差且全部仅为 font-size/textLength 数值按 s 缩放（`--plan` 58/58 相同）；各向异性 60×40→240×200 font-size 53.666 残余 xor 2539/maxdiff 255（ink 1630 vs oracle 1621，如实）；相对单位 em/% 原样（残余 xor 1027/711）；--labels 字母 2.7% 画布宽（27.027/54.054）不二次缩放。",
+  "登记不改：`circle r`/`ellipse rx,ry`/`stroke-width` 在 position/none 下仍不缩放；`convert` 的 data-scale=\"position\" 标签策略不改（position 现在缩放文字）；`--labels` 字母在 transform 之后生成不受影响；`tests/user_tests/2026-12-19/README.md` 用户所有未改；`PROGRESS.md`/`INSTRUCTIONS.md` 未改；`docs/general-figure-guide/` 另一副本 `tools/manuscripts_skills/general-figure-guide/` 已镜像一致（未提交该仓；其原有 dirty 变更包含本次镜像）。"
+]
+
+closures = [
+  { finding = "R71-F1", tier = "代码" },
+  { finding = "R71-F2", tier = "代码" },
+  { finding = "R71-F3", tier = "代码" },
+  { finding = "R71-F4", tier = "代码" },
+  { finding = "R71-F5", tier = "代码" },
+  { finding = "R71-F6", tier = "文档" },
+  { finding = "R71-F7", tier = "文档" },
+  { finding = "R71-F8", tier = "文档" },
+  { finding = "R71-F9", tier = "文档" },
+  { finding = "R71-F10", tier = "文档" },
+  { finding = "R71-F11", tier = "文档" },
+  { finding = "R71-F12", tier = "文档" },
+  { finding = "R71-F13", tier = "文档" },
+  { finding = "R71-F14", tier = "文档" },
+  { finding = "R71-F15", tier = "检查" },
+  { finding = "R71-F16", tier = "检查" },
+  { finding = "R71-F17", tier = "检查" },
+  { finding = "R71-F18", tier = "检查" },
+  { finding = "R71-F19", tier = "检查" },
+  { finding = "R71-F20", tier = "检查" },
+]
+
+run_before = [
+  "R3", "R4", "R5", "R6", "R7", "R10", "R11", "R25", "R28", "R29", "R30", "R31",
+  "R32", "R33", "R34", "R35", "R38", "R40", "R41", "R44", "R45", "R46", "R48",
+  "R49", "R53", "R55", "R57", "R58", "R70", "R70b",
+]
+
+touched = [
+  { round = "R19", why = "BASELINE 856→869、COUNTS lib 511→524，注释补 R71 加 13 条 tests_r71" },
+  { round = "R57", why = "测试总数快照 856/511/79/266 → 869/524/79/266（A 族文档与精确相等断言同步）" },
+  { round = "R64b", why = "BASELINE lib 511→524" },
+  { round = "R67", why = "D 族 gate 全树期望 PASS 856→869" },
+  { round = "R70b", why = "D1/D2 快照 869/524/79 与 R71 注释（R70b 原断言 856/511 同步为 R71 后真实计数）" },
+  { round = "R25", why = "warnings.md hint 取舍正则从 182 字符改为 159 字符（R71 提示行重写后实测）" },
+]
+
+note = """
+为什么认定同类：用户 2026-12-19 的「svg_grid对svg的文字处理有待提升」直指 `<text>` 不随面板缩放（默认 --width 图例文字溢出、--width 2000 几何放大而文字不变），要求「svg_grid 怎么放缩 svg 视觉上都差不多，像图片放缩」。旧契约（R58 只缩定义体 font-size、面板 text 永不缩放）与 `convert` 给每个 `<text>` 包 `data-scale="position"` 的组合正是根因。
+根因（已证）：`src/transform/walk.rs` 只对 `body && text|tspan` 调 `rewrite_scaled_length(..., LengthAxis::Uniform)`，普通面板 text 的 policy 为 Xy 却不缩放；`Position` 在 `length_scale_factor` 里返回 None。d1render：修前 xy/position/style/tspan/textLength ink 87/88 vs oracle 327/323，xor 519–551；修后 xor 0/0 ink 327/323。
+怎么修：新 `src/transform/text.rs` 独立 `text_scale_factor`（Position 也取几何平均，与其他 point length 的 position=None 分开）与 `rewrite_text_lengths`（属性 + style、只绝对单位、保留后缀、乱码/相对单位原样、非有限 W7）；`walk.rs` 所有 text/tspan 调用；`src/style.rs` 新增 `scale_font_length_report`（em/% 等原样）；警告公共 note 与 help/convert 注释/文档/guide 重写；R19/R57/R64b/R67/R70b 计数与 R25 hint 长度同步。
+不弄坏前面：R58 定义体规则保留（pattern xy 介质 24、viewBox 12、position pattern body 12）；point radius 与 stroke-width 在 position/none 下仍不缩放；--labels 字母在 transform 后追加不变；归一化路径不动；`R25`/`R57`/`R58`/`R70b` 证据自身通过（R58 需旧二进制 /tmp/r50base，本机缺失只影响其 teeth 一族；默认证据 70b 63/0、25 OK、57 OK、64b OK）；旧证据主树实跑 27/70 绿，红为 /tmp 重置后引脚/基线缺失与预存 `src/convert/traced.rs` 49915→50073 B（base 已红）等环境/预存问题，与本轮修改无关的 R8/R9 预存红如实披露。
+"""
+
+how_to_run = """
+cd <repo> && python3 docs/PITFALLS/round-data/R71/test.py                                 # rc=0（80 checks；A/B/C/D/T）
+SVG_GRID_BIN=/tmp/r71_before_bin/svg_grid python3 docs/PITFALLS/round-data/R71/test.py     # 有牙：59 pass / 21 fail rc=1
+SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R71/test.py                            # 缺二进制 rc=2
+"""

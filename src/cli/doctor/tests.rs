@@ -482,7 +482,7 @@ fn every_broken_stage_is_named() {
 #[test]
 fn the_tally_line_is_not_counted_as_a_warning() {
     let stderr = "svg_grid: warning: 1 input is scaled by the layout: #0 sx=1.50000\n\
-                  svg_grid: note: font-size is never rescaled\n\
+                  svg_grid: note: font-size/textLength scale with the panel\n\
                   svg_grid: warning: non-fatal warning(s) — the exit code and the output \
                   file are unchanged\n";
     let (codes, warnings) = classify(stderr);

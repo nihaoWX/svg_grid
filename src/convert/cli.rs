@@ -367,9 +367,9 @@ fn print_report(out: &mut dyn Write, report: &Report, output: &Path) {
     );
 }
 
-/// Print the source canvas size plus the registration advice: `font-size`, point
-/// radius and `stroke-width` never scale under `position`, so the downstream cell
-/// must be close to the source canvas size.
+/// Print the source canvas size plus the registration advice (R71: `font-size`
+/// scales with the panel under `position`, while point radius and `stroke-width`
+/// do not, so a very different cell size still changes point/stroke proportions).
 ///
 /// A report line, not a warning — but it obeys the same 200-character cap
 /// (`ARCHITECTURE/warnings.md` §1 rule 1) so no printed line depends on which
@@ -378,8 +378,8 @@ fn print_canvas_hint(out: &mut dyn Write, canvas: &str) {
     emit(
         out,
         format_args!(
-            "  hint: source canvas is {canvas} (x y width height); compose into a cell of this size, \
-             else text/point proportions change - `font-size`, radius and `stroke-width` never rescale"
+            "  hint: source canvas is {canvas} (x y width height); text scales with the cell, \
+             but point radius and `stroke-width` do not, so keep the cell near this size"
         ),
     );
 }

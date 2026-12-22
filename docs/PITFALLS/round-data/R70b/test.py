@@ -19,8 +19,8 @@ Families
      and `--rel-widths` still accept `1,,2` (same plan as the pre-R70b base
      binary with `--plot-margin 0`), empty strings still fail with "at least
      one number", `--rel-heights 1,,2` still fails the same way.
-  D  corrected docs/tests/numbers: R19 BASELINE 856 + main 79; R57/R64b/R67
-     updated (856/79); layout_tests R70 has 4 tests (not 10); R70/meta.toml
+  D  corrected docs/tests/numbers: R19 BASELINE 869 + lib 524/main 79; R57/R64b/R67
+     updated (869/524/79); layout_tests R70 has 4 tests (not 10); R70/meta.toml
      carries the corrected fixture numbers (canvas 600x400, cell 585.6x390.4,
      s 2.711) and the R70b correction note; R69/meta.toml no longer promises
      "待 R70 修正"; ARCHITECTURE/install.md is honest (frontmatter structure,
@@ -210,19 +210,20 @@ def read(rel):
 
 def family_d():
     r19 = read("docs/PITFALLS/round-data/R19/test.py")
-    check(re.search(r"^BASELINE = 856\b", r19, re.M) is not None
-          and '"unittests src/lib.rs": 511' in r19
+    check(re.search(r"^BASELINE = 869\b", r19, re.M) is not None
+          and '"unittests src/lib.rs": 524' in r19
           and '"unittests src/main.rs": 79' in r19
           and '"tests/selftest/main.rs": 266' in r19
-          and "R70b 加 2 条" in r19 and "+ 4 条 layout" in r19,
-          "D1 R19 snapshot is 856 = 511 + 79 + 266 with +4 layout correction")
+          and "R70b 加 2 条" in r19 and "+ 4 条 layout" in r19
+          and "R71 加 13 条" in r19,
+          "D1 R19 snapshot is 869 = 524 + 79 + 266 with +4 layout correction and R71 +13")
     r57 = read("docs/PITFALLS/round-data/R57/test.py")
     r64b = read("docs/PITFALLS/round-data/R64b/test.py")
     r67 = read("docs/PITFALLS/round-data/R67/test.py")
-    check("856 = 511 + 79 + 266" in r57 and "== baseline == 856" in r57
-          and '"unittests src/main.rs": 79' in r64b
-          and "PASS  856 `#[test]`" in r67,
-          "D2 R57/R64b/R67 count snapshots updated to 856/79")
+    check("869 = 524 + 79 + 266" in r57 and "== baseline == 869" in r57
+          and '"unittests src/lib.rs": 524' in r64b
+          and "PASS  869 `#[test]`" in r67,
+          "D2 R57/R64b/R67 count snapshots updated to 869/524/79")
     layout = read("src/layout_tests.rs")
     r70_tests = [
         "percent_margins_scale_with_each_canvas_axis",

@@ -1,11 +1,13 @@
 //! Dry-run detection of text that was converted to glyph outlines ("转曲").
 //!
 //! `convert` deliberately treats `<text>` differently from geometry: text is
-//! wrapped in `data-scale="position"` (its size never follows the cell), while a
-//! glyph outline is just a `<path>` and therefore lands in `data-scale="xy"`
-//! (it is stretched). The two can look identical to the converter, so a figure
-//! whose labels were outlined is silently distorted and users reasonably read
-//! that as a converter bug.
+//! wrapped in `data-scale="position"` (R71: its size follows the cell by the
+//! geometric mean of sx,sy), while a glyph outline is just a `<path>` and
+//! therefore lands in `data-scale="xy"` (each axis scaled independently, so an
+//! anisotropic cell stretches it). On a uniform cell both now scale together;
+//! on a stretched cell a converted `<text>` does not follow the exact axis
+//! stretch while an outlined glyph does, so a figure whose labels were outlined
+//! can still be silently distorted.
 //!
 //! This module is a **read-only observer**. It walks an already-parsed source
 //! tree, returns a structured [`TracedReport`], and never mutates the tree or

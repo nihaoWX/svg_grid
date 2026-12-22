@@ -1,9 +1,10 @@
 //! W1 (an input rescaled by the layout) and W2 (a cell stretched away from its
 //! panel's aspect ratio).
 //!
-//! Both warnings only report *numbers*: why a rescale or a stretch matters (the
-//! tag protocol never rescales `font-size`) is a cause they share, so it lives in
-//! [`NOTE_FONT_SIZE`] and is printed once per run.
+//! Both warnings only report *numbers*: why a rescale or a stretch matters (R71:
+//! `font-size`/`textLength` scale with the panel, so a uniform rescale is
+//! proportional but a stretch cannot keep glyph aspect) is a cause they share, so
+//! it lives in [`NOTE_FONT_SIZE`] and is printed once per run.
 
 use super::{assemble, counted, ASPECT_TOLERANCE, SCALE_TOLERANCE};
 

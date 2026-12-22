@@ -12,9 +12,9 @@
 //! * `primitiveUnits` (default `userSpaceOnUse`) decides what a primitive's numbers
 //!   mean — `filterUnits` only decides what the filter *region* means, so a
 //!   `filterUnits="objectBoundingBox"` filter still scales its `stdDeviation`;
-//! * `font-size` scales only **inside a definition body**, never on panel text: an
-//!   ordinary `<text>` in a `data-scale="xy"` group moves but keeps its point size
-//!   (`ARCHITECTURE/tag-protocol.md`).
+//! * `font-size` scales with the element's policy (definition bodies and panel
+//!   text alike since R71, `ARCHITECTURE/tag-protocol.md`); the tests here pin
+//!   the definition-body cases R58 measured.
 
 use super::transform_svg;
 use crate::dom::{self, Element, Node};
@@ -489,30 +489,30 @@ fn view_box_pattern_body_text_font_size_stays() {
 }
 
 #[test]
-fn panel_text_font_size_is_never_scaled() {
-    // The tag protocol: `xy` remaps the coordinates, the glyph keeps its point size
-    // (the paper normalisation handles the rest). Scaling it here would double-scale
-    // exactly the text the protocol protects.
+fn panel_text_font_size_scales_with_the_panel() {
+    // R71: `xy` remaps coordinates and sizes together, so a resized figure looks
+    // like the same picture (measured at s=2: d1 xor 519/255 -> 0/0).
     let out = run_in(
         &doc(r##"<text x="10" y="40" font-size="12" font-family="Arial">Hello</text>"##),
         DOUBLED,
     );
-    assert_eq!(attr(&out, "text", "font-size"), Some("12".into()));
+    assert_eq!(attr(&out, "text", "font-size"), Some("24".into()));
     assert_eq!(attr(&out, "text", "x"), Some("20".into()));
 }
 
 #[test]
-fn panel_text_style_font_size_is_never_scaled() {
+fn panel_text_style_font_size_scales_with_the_panel() {
     let out = run_in(
         &doc(r##"<text x="10" y="40" style="font-size: 12px" font-family="Arial">Hello</text>"##),
         DOUBLED,
     );
-    assert_eq!(attr(&out, "text", "style"), Some("font-size: 12px".into()));
+    assert_eq!(attr(&out, "text", "style"), Some("font-size: 24px".into()));
 }
 
 #[test]
 fn position_panel_does_not_scale_a_pattern_body_font_size() {
-    // `position` never changes a size, so the body (and its glyph) stays verbatim.
+    // A `position` panel passes `body_policy(policy) = None` into a pattern body,
+    // so the body stays verbatim (R58 B9; R71 scales only panel text).
     let body = pattern_body(r##"<text x="2" y="14" font-size="12" font-family="Arial">A</text>"##);
     let out = run_in(&position_doc(&body), DOUBLED);
     assert_eq!(attr(&out, "text", "font-size"), Some("12".into()));

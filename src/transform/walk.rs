@@ -8,10 +8,10 @@ use super::defs::{self, DefsPlan};
 use super::dispatch::rewrite_primitive;
 use super::domains::{marker_body_is_verbatim, symbol_body_is_verbatim, Slot};
 use super::filters;
-use super::lengths::{rewrite_scaled_length, LengthAxis};
 use super::links::IdIndex;
 use super::patterns::{pattern_body_is_verbatim, PatternIndex};
 use super::primitives::rewrite_marker_box;
+use super::text::rewrite_text_lengths;
 use super::units::{marker_units_are_user_space, units_of, Units};
 use super::ScalePolicy;
 use crate::dom::{Element, Node};
@@ -83,10 +83,10 @@ pub(crate) fn transform_svg(
 }
 
 /// `body` is true for every element whose numbers live in a **definition body**
-/// (a pattern/mask/clipPath/marker body rather than panel geometry). It changes
-/// exactly one thing today: a `<text>`/`<tspan>` there has its `font-size` scaled
-/// (round-data/R58). Panel text keeps its point size under every policy, as the tag
-/// protocol requires, so the flag must not be inferred from the policy alone.
+/// (a pattern/mask/clipPath/marker body rather than panel geometry). Since R71
+/// `<text>`/`<tspan>` `font-size`/`textLength` scale on panel text too, under the
+/// element's resolved policy; the flag still selects how a `<pattern>`/`<marker>`
+/// body is entered (`body_policy`, round-data/R58).
 ///
 /// `in_defs` is true for anything written inside a `<defs>` block. Together with
 /// `body` it marks a **reference scope**: content that is not drawn where it is
@@ -139,31 +139,21 @@ pub(super) fn transform_element(
 
     rewrite_primitive(element, policy, context, passthroughs)?;
 
-    // A body drawn in the panel's user space (a pattern without `viewBox`, a mask or
-    // a clipPath body) scales its coordinates, so its glyphs have to grow with them:
-    // leaving `font-size="12"` verbatim in a body whose `x`/`y` doubled makes the
-    // text half the intended size (measured at s=2: xor 1524 / maxdiff 255, ink 276
-    // against 1092; writing 24 is xor 0). Both spellings are handled because
-    // [`rewrite_scaled_length`] rewrites the attribute *and* an inline
-    // `style="font-size: 12px"`; a `<tspan font-size="12">` is the same defect.
-    //
-    // This is gated on `body`, not on the policy: ordinary panel `<text>` carries
-    // `Xy` too (its coordinates follow the panel) but its size is normalised
-    // separately on the paper (`--normalize-input-max-side`), and
-    // `ARCHITECTURE/tag-protocol.md` says `font-size` never scales with a policy.
-    // `Position`/`None` bodies (`data-scale="position"`) keep their point size
-    // anyway: their factor is `None` inside [`rewrite_scaled_length`].
-    if body && matches!(element.name.as_str(), "text" | "tspan") {
-        rewrite_scaled_length(
+    // R71: `<text>`/`<tspan>` `font-size` and `textLength` scale with the panel
+    // (`super::text`): a uniform cell keeps a resized figure looking like the same
+    // picture, while `position` (every converted `<text>`) must scale too or the
+    // legend overflows its box. Both the attribute and an inline
+    // `style="font-size: 12px"` are rewritten; `position`/`none` bodies
+    // (a pattern body via `body_policy`) still resolve to `None` and stay verbatim.
+    if matches!(element.name.as_str(), "text" | "tspan") {
+        rewrite_text_lengths(
             element,
-            "font-size",
             policy,
             context.source,
             context.target,
-            LengthAxis::Uniform,
             context.index,
             passthroughs,
-        )?;
+        );
     }
 
     // A `<pattern>` body is **tile local** in both renderers: the tile box
@@ -349,9 +339,9 @@ pub(super) fn transform_element(
 
     // A `<mask>` body and a `<clipPath>` body are definition bodies too, but their
     // numbers are placed in the **referencing element's** user space (translated to
-    // the cell), so they keep the inherited policy for coordinates; only the
-    // font-size rule needs to know they are bodies. An `objectBoundingBox`
-    // clipPath has already returned above: its body is fractions, not user space.
+    // the cell), so they keep the inherited policy for coordinates and text. An
+    // `objectBoundingBox` clipPath has already returned above: its body is
+    // fractions, not user space.
     let child_body = body || matches!(element.name.as_str(), "mask" | "clipPath");
     for child in &mut element.children {
         if let Node::Element(child) = child {

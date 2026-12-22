@@ -129,7 +129,7 @@ fn warns_when_an_input_is_rescaled_and_is_silent_at_unit_scale() {
     let panels = write_panels(&["scale"]);
 
     // (a) A 100x80 panel in a 1000x800 canvas is upscaled 10x: the layout
-    // rescales the input, which (font-size is never rescaled) changes its text.
+    // rescales the input, which (R71: font-size/textLength scale with the panel) rescales its text.
     let (scaled, scaled_out) = run_cli(
         "scale_warn_on.svg",
         &panels,

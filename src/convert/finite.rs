@@ -129,7 +129,8 @@ fn geometry_attrs(name: &str) -> &'static [&'static str] {
     }
 }
 
-/// Lengths the composer rescales but does **not** require to be a bare number:
+/// Lengths the composer rescales (R71 scales `font-size`/`textLength` with the
+/// panel, keeping the suffix) but does **not** require to be a bare number:
 /// svglite writes `textLength="10.23px"` and `font-size: 8.80px`, so a unit
 /// suffix is legal here. Only a non-finite numeric prefix is fatal.
 const LENIENT_ATTRS: [&str; 2] = ["font-size", "textLength"];

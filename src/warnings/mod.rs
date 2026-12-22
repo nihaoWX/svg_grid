@@ -133,12 +133,15 @@ const MAX_DETAIL_BODY: usize = MAX_LINE - NOTE_PREFIX.len();
 /// [`MAX_LINE`].
 pub(crate) const MAX_ERROR_BODY: usize = MAX_LINE - "svg_grid: font library error: ".len();
 
-/// Cause shared by W1 and W2: the tag protocol is position-only, so `font-size`
-/// is never rescaled. Printed once per run; W1/W2 themselves only report numbers.
+/// Cause shared by W1 and W2 (R71): `font-size` and `textLength` now scale with
+/// the panel, so a uniform rescale keeps the text proportional to its geometry;
+/// an anisotropic cell past a 1 % aspect change still has only one scalar to
+/// scale both axes, so the stretch cannot keep glyph aspect. Printed once per
+/// run; W1/W2 themselves only report numbers. Must contain "are stretched"
+/// (round-data/R9).
 pub const NOTE_FONT_SIZE: &str =
-    "font-size is never rescaled (the tag protocol is position-only), so \
-     text keeps its source size while its geometry moves; cells past a 1 % aspect change are \
-     stretched.";
+    "font-size/textLength scale with the panel: uniform rescale keeps text proportional, \
+     but cells past a 1 % aspect change are stretched so one glyph size cannot keep both axes.";
 
 /// Cause behind W6: what an ink overflow past the canvas edge actually does.
 pub const NOTE_CANVAS_INK: &str = "ink past the canvas edge is DROPPED by the panel's own raster \

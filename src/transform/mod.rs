@@ -24,6 +24,7 @@ mod links;
 mod paths;
 mod patterns;
 mod primitives;
+mod text;
 mod transforms;
 mod units;
 mod walk;

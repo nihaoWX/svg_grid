@@ -172,8 +172,8 @@ fn normalize_scales_text_length_with_a_px_suffix() {
 
 #[test]
 fn text_length_is_untouched_without_normalization() {
-    // Like `font-size`, `textLength` is never scaled by the composer's tag
-    // policies: only the input normalization path touches it.
+    // Under `data-scale="none"` the composer does not scale `textLength` (R71
+    // scales it under xy/x/y/position); only input normalization touches it.
     let input = temp_path("no_normalize_text_length.svg");
     let output = temp_path("no_normalize_text_length_combined.svg");
     fs::write(

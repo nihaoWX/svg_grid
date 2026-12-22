@@ -39,8 +39,9 @@
 //!    baked into the bitmap.
 //! 2. **geometry that scales, marks that do not** — panel/axis geometry (and the
 //!    `<clipPath>` rectangles) get `data-scale="xy"`; every `<text>` and
-//!    `<circle>` is wrapped *in place* in `data-scale="position"` so font size
-//!    and point radius stay fixed.
+//!    `<circle>` is wrapped *in place* in `data-scale="position"`. Under the
+//!    R71 contract `position` scales `font-size`/`textLength` with the cell (so
+//!    text grows with the figure) while point radius and `stroke-width` stay fixed.
 //! 3. **idempotent, but only for a *complete* product** — an input that already
 //!    is a conversion product (a single root `<g data-scale="xy">` child) or a
 //!    composed product (`data-svg-grid-cell` wrappers) and has no incompatible

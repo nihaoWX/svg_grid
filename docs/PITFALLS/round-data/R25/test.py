@@ -299,8 +299,8 @@ def main():
     notes = note_lines(stretch.stderr)
     check(len(notes) == 1, f"同因两条告警（W1+W2）⇒ 恰好 1 行 note，实得 {len(notes)}",
           "\n".join(notes))
-    check(notes and notes[0].startswith(f"{NOTE_PREFIX}font-size is never rescaled"),
-          "note 说的是那个公共原因（font-size 从不被缩放）", "\n".join(notes))
+    check(notes and notes[0].startswith(f"{NOTE_PREFIX}font-size/textLength scale with the panel"),
+          "note 说的是那个公共原因（R71：font-size/textLength 随面板缩放）", "\n".join(notes))
     check(len(set(notes)) == len(notes), "同一原因同一批次只出现一次（按句去重）", "\n".join(notes))
     check(all(NOTE_PREFIX not in line for line in warning_lines(stretch.stderr)),
           "原因不混进 `svg_grid: warning:` 行", "\n".join(warning_lines(stretch.stderr)))
@@ -339,7 +339,7 @@ def main():
         "单条 ≤ 200 字符": [r"200 字符", r"MAX_LINE"],
         "公共原因只打一次": [r"公共原因只打一次", r"svg_grid: note:"],
         "N = 1 不打计数": [r"N = 1.{0,6}不打计数", r"1 input\(s\)"],
-        "第 6 条取舍（hint 压到 ≤200）": [r"hint: source canvas is", r"182 字符"],
+        "第 6 条取舍（hint 压到 ≤200）": [r"hint: source canvas is", r"159 字符"],
     }
     text = WARNINGS_MD.read_text() if WARNINGS_MD.exists() else ""
     for label, patterns in rules.items():
