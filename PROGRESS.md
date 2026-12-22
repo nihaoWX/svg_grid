@@ -128,8 +128,7 @@
 # Next Steps
 
 1. **新会话先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。R71 已收口，派 R72（输出三种 `<g>` 与 XML 缩进、组合图复用识别）。
-2. 后续轮次（用户 2026-12-20 需求）：R71 `<text>` 字号随缩放（契约/告警/文档/测试）；R72 三种 `<g>` id +
-   缩进 + 组合复用识别；R73 门禁修复（`src/convert/traced.rs` 拆文件、旧 `--plot-margin 24` 句、两副本同步）。
+2. 后续轮次（用户 2026-12-19 需求）：R72 三种 `<g>` id + XML 缩进 + 组合复用识别；R73 门禁修复（`src/convert/traced.rs` 拆文件、旧 `--plot-margin 24` 句、两副本同步）。
 3. **每轮走同一条链**：动手前 `query <要改位置> --repo <本工具目录>` → 修 → `record` 入账 → 删驱动报告 →
    有改名/移动/拆分则 `link`。**语义分支先证后写**：先读 `usvg` 与参考渲染器实测（resvg/cairosvg）。
 4. **（用户定）** Known Issues 待裁决：W6 容差与嵌套假阳性、RDKit 方言重测、两份旧 `DECISIONS.md`、span 能力。
