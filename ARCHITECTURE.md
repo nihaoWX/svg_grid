@@ -7,9 +7,7 @@
 - 核心能力：`svg_grid plot-grid` 把多个 SVG 面板按网格拼成一张成品 SVG/SVGZ，可选输出 PNG / AVIF。
 - 它不是通用 SVG 工具，而是带**显式标签协议**的组图器：输入须自带 `data-scale` 分组（面板几何 = 画布盒：
   `viewBox`，否则根 `width`/`height`），否则组图错误或报错退出；老式 `data-panel-box` rect 仅作兼容输入。
-- 协议的设计目标：**面板几何随格子缩放，而文字大小、点径、线宽保持不变**——即 R `grid`/`cowplot`
-  的 grob 语义，在 SVG 层面用标签显式表达。普通 SVG 没有这个语义：整组 `transform="scale(s)"`
-  会把文字和点一起缩放。
+- 协议的设计目标：**面板几何随格子缩放，文字按策略缩放（R71），点径/线宽在 `xy` 外不动**——在 SVG 层面用标签显式表达；普通 SVG 无此语义（`transform="scale(s)"` 会连文字和点一起缩）。
 - `svg_grid convert`（源码在 `src/convert/`）把**不带标签**的外源 SVG（R `svglite`/`ggplot2`、matplotlib、
   `pdftocairo -svg`）转成协议格式；`plot-grid` 遇到未打标签的输入会自动调它。
 
@@ -58,7 +56,7 @@
 | **不做 `--strict`**：告警一律非致命、不改退出码、不新增把越界变硬错误的开关 | 硬错误会打断既有流水线；判据取向是"**宁可漏报，不要误报**、正常路径零输出" | `ARCHITECTURE/warnings.md` |
 | 版面语义以用户既有 R 脚本 `plot_grid.R` 为**权威范本**（"注意是逻辑"）；**不做网格参数计算器** | 本工具的设计初衷就是复刻那套组图逻辑；且布局已按自然尺寸自动算，不需要调用方手算参数 | 用户期望 #5；`ARCHITECTURE/layout.md` §3/§5 |
 | `--height` 可省（`auto`），且**该值即输出画布**——不做"逻辑尺寸 ≠ 输出尺寸"的分裂 | 用户要求"**输入什么就输出什么**"；双义的参数只会让 agent 困惑 | `ARCHITECTURE/layout.md` §1 |
-| **文字随面板缩放（R71）**；组图只做纯坐标搬运 | 放缩应像同一张图：`font-size`/`textLength` 按策略缩放（`xy`/`position` 几何平均、`x`/`y` 轴因子、`none` 不动）；非等比仍近似 | `layout.md` §4 |
+| **文字随面板缩放（R71）；三种 `<g>` + 缩进（R72）** | 放缩像同一张图：`font-size`/`textLength` 按策略缩放；`svg_grid-panelN`/`labelsN`/`cellN` 与缩进让嵌套可读、组合图可复用 | `layout.md` §4、`tag-protocol.md` §1 |
 | 字形 / paint **由转换器按 paint 语义定型**（不再推给调用方）；paint 继承仍由渲染器负责 | 要求每个面板脚本自带规避，等于把同一段代码复制到每个调用方；而"按几何闭合性判形态"正是字形孔被填实、文字被判成描边的根因 | `ARCHITECTURE/convert.md` §3 |
 | resvg **必须启用 `raster-images`**；不重新引入已回退的 compose 管线，也不加 `image`/`png` 直接依赖 | 缺该 feature 时 resvg 在该分支**直接放弃解码**（只打一条 `log::warn!`）⇒ 成品 PNG 里内嵌的 `<image>` **静默变白** | `Cargo.toml`；`convert.md` |
 | **体积口径 + 入口薄**：每个文件 ≤ 20 KB（20000 B 从严）；`lib.rs`/`main.rs`/薄壳脚本只做声明、再导出、调用；拆分**用 `mod` 不用 `include!`** | 大到要整份载入就不可用；`include!` 会让文件脱离 rustfmt 门禁、且 `cargo fmt` **谎报干净**（实测） | 跨领域约定 #1 |
