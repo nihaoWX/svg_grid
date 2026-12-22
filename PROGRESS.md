@@ -5,11 +5,11 @@
   `default-assembly.md`/`default-draw.md` 同步到数据根 `~/svg_grid/style/{assembly,draw}/`；③ `--plot-margin`
   按百分比（默认四边 1.2%、累积、裸值取默认、显式也按百分比）；④ `<text>` 字号随画布放缩（只缩文字，
   图形/转曲不动）；⑤ 输出三种 `<g>`（`svg_grid-panelN`/`labelsN`/`cellN`）与 XML 缩进；⑥ 白底 rect 保留。
-  `docs/nh-figure` 由用户维护、只读。**R1–R70b 已入账**（`round-data/R3…R70b`）。R71 进行中（`<text>`/`<tspan>` font-size 随缩放）。
+  `docs/nh-figure` 由用户维护、只读。**R1–R71 已入账**（`round-data/R3…R71`）。**R71 已收口**（`<text>`/`<tspan>` font-size/textLength 随面板缩放）；下一步 R72（输出三种 `<g>` id 与 XML 缩进）。
 - **主库 `src/`**：纯 SVG 组图器。支持图元 `circle/ellipse/rect/line/polyline/polygon/path/image/text/tspan`
   + `stroke-width` + `rotate(a,x,y)`；布局 cowplot 式（`--height` 可省、`--rel-*` 倍数、省略按面板纵横比、
   `--input none` 垫片、`rel_*` fail-closed）；`--normalize-input-max-side` 归一化；`convert/` 自 R42 起是
-  `src/convert/` 模块。**测试 856 项**（511 lib + 79 main + 266 selftest）全绿，`fmt`/`clippy -D warnings` 干净。
+  `src/convert/` 模块。**测试 869 项**（524 lib + 79 main + 266 selftest）全绿，`fmt`/`clippy -D warnings` 干净。
 - **`doctor` 全量**：**57 pass / 0 fail / 1 skip**（`matplotlib/mathtext` 按 MANIFEST 计 SKIP）。
 - **告警 W1–W10**：W1–W6/W9 非致命、默认静音（`--verbose` 展开，退出码与产物字节不变）；W7（值被原文
   保留）与 W10（含文字转曲）默认出声（W10 可 `--traced-text=off` 静默）；**W3 rc=2、W8 rc=3** 不写产物
@@ -20,7 +20,7 @@
   判据，`convert --report-traced`；`plot-grid` 默认 W10 一行、`--verbose` 逐候选，不改 `data-scale`/产物字节。
 - **成品交付前检查**：`scripts/check_deliverable.py`（死白带/外框 2px 墨迹）。**文档**：`docs/general-figure-guide/`
   规范源（首选 `02a`、回退 `02b`），两副本 `diff -r` 须为空；`INSTRUCTIONS.md` 用户手写只读；HARNESS 两件套
-  = 本文件 + `ARCHITECTURE.md` + `ARCHITECTURE/`，不设 `DECISIONS.md`。**账本**：`pitfalls-manager`，R1–R70b，
+  = 本文件 + `ARCHITECTURE.md` + `ARCHITECTURE/`，不设 `DECISIONS.md`。**账本**：`pitfalls-manager`，R1–R71，
   `link` 组 L1–L70；锚点 `[tools/svg_grid, monorepo]`。
 - **发布/安装**：`v0.1.0` 已发布（`c7246e3`）；`install.sh`/`install.ps1` 只装预编译二进制；源码安装器
   `scripts/install-from-source.sh` 编译 + 二进制 + 语料 + 字体 + 默认风格（`--no-styles`/`--check`）；网络 `install.sh`/`install.ps1`
@@ -31,6 +31,7 @@
 
 （细节在账本与 `ARCHITECTURE.md`，不在此重复。）
 
+- 2026-12-22 **R71 `<text>`/`<tspan>` 字号随面板缩放**：新 `src/transform/text.rs`（`text_scale_factor`：`xy`/`Scale`/`position`→几何平均、`x`→sx、`y`→sy、`none`→不缩；`rewrite_text_lengths` 属性+style、仅无量纲/`px`、相对单位与乱码原样、非有限 W7）；`walk.rs` 全部 text/tspan 调用；`convert` 的 position 包裹因此随之缩放；`circle r`/`stroke-width` 在 position/none 仍不动；NOTE_FONT_SIZE、help、convert hint（159 字符）、tag-protocol/layout §4/warnings/指南两副本同步；R19/R57/R64b/R67/R70b 计数快照、R25 hint 同步。测试 856→869（+13 `tests_r71`）；d1render：xy/position/style/tspan/textLength 修前 xor 519–551→0，`position aniso` 残余 2539/1630（几何平均，诚实残余）。
 - 2026-12-21 **R70–R70b `--plot-margin` 画布百分比**：默认每边 1.2%、累积、裸值取默认、显式同比例；
   `--height` 省略时上下边联立求解（`layout.rs:compute_grid`，无解 fail-closed）；`auto_label_top` 贯穿；
   R70b 收尾：空段与负值/错个数 fail-closed 并点名原值（`args_helpers.rs:parse_f32_list_strict`），
@@ -79,13 +80,7 @@
 
 # In Progress
 
-- **R71 `<text>` 字号随画布放缩**（用户 2026-12-19 需求：`<text>` 大小随 SVG 被放缩变化，视觉上像图片缩放；图形/转曲已经不动）。预研实测（d1render oracle）：
-  - 现状：`--width` 从 200→400 时 `<text x=10 y=50 font-size=12>` 的 x/y 按 s 重映射，`font-size` 恒 12（`xy/x/y/position/none` 五种策略全不缩）。源 100×80 → 200×160 的 `xy` text+circle 组合与"源图按 s 渲染"差 **xor 2953 maxdiff 239**。
-  - 修法方向：`font-size` 应按与几何同一策略缩放；**需先裁决 position/none 的语义**（`convert` 把每个 `<text>` 包进 `data-scale="position"`，`labels.rs:28` 的 panel letter 也是 `position`；`self_check.rs:191`/`:195` 要求 text/circle 必须在 position 组）。若 `position` 也缩字号，panel 字母和所有已转换面板文字会跟着变大（用户"文字大小随图缩放"可能正是要这个？）；若只 `xy/x/y` 缩，则 convert 包的 position 组里 font-size 仍不缩 ⇒ 用户 12-19 的 pandamap 图（convert 后自动包 position）仍不缩放 ⇒ 必须改 convert 的 tag 策略或让 position 缩字号。
-  - 需改位置：`src/transform/walk.rs:157-166`（现仅 `body` 才 `rewrite_scaled_length("font-size", LengthAxis::Uniform)`；注释 `:153-156` 与 `:40-44`、`src/transform/lengths.rs:163-229` length_scale_factor 对 Position/None 返回 None）、`src/transform/dispatch.rs:57-66`（text 只 rewrite_pair x/y）、`:67-77`（tspan 只 rewrite_axes x/y）、`:259-273`（stroke-width 统一处）、`src/convert/tag.rs:209-240` wrap_text_circles、`src/convert/mod.rs:39-42`、`src/convert/self_check.rs:191-198`、`src/convert/cli.rs:353-357`/`:370-382`、`src/labels.rs:28`（panel letter `data-scale="position"`，`font-size` 由 `--label-size` 的 `SizeSpec::resolve(canvas_width)` 算，已是画布比例 ⇒ 不应再乘 s）、`src/warnings/mod.rs:136-140` NOTE_FONT_SIZE（W1/W2 cause：现写"font-size is never rescaled (the tag protocol is position-only)"）、`ARCHITECTURE/tag-protocol.md:16`（"font-size 在任何策略下都不缩放"）、`ARCHITECTURE/layout.md:78-88`（§4 整节以"协议不缩放 font-size"为前提）、`ARCHITECTURE.md:61` 决策表、`ARCHITECTURE/warnings.md:72` W1 行、`docs/general-figure-guide/references/02a_svg_grid_assembly.md:62,97,136,143`、`docs/general-figure-guide/SKILL.md`、`src/normalize.rs:40-80`（GEOMETRY_ATTRS 含 font-size，normalize 已一起缩）。
-  - 测试现状：`src/transform/tests_r58.rs:492-530` 三条 `panel_text_font_size_is_never_scaled`/`panel_text_style_font_size_is_never_scaled`/`view_box_pattern_body_text_font_size_stays`（R71 必改）；`:437-488` 定义体 font-size 缩放测试；`docs/PITFALLS/round-data/R58/test.py:412`、`R25/test.py:302`；`src/convert/pipeline.rs:185-188` 断言 convert 产物包 position；`tests/selftest/compose/normalize.rs:50-58` 断言 normalize 后 font-size 12 不变。
-  - 渲染器：`/tmp/d1_eval/render/target/release/d1render IN.svg OUT.png SCALE`（SCALE 位置参数），必须 `D1_FONT_DIR=/home/nihao/bioagentforge/tools/svg_grid/fontlib`；oracle 脚本 `/tmp/r71probe/oracle.py`（render/load_png/ink/diff）；各向异性 `<g transform="scale(sx sy)">` 包源图。
-
+- 下一轮 R72（用户 2026-12-19 README：输出三种 `<g>` `svg_grid-panelN`/`labelsN`/`cellN` + XML 缩进；组合图复用识别）预研中。
 
 
 # Known Issues
@@ -132,7 +127,7 @@
 
 # Next Steps
 
-1. **新会话先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。R70b 收尾后派 R71。
+1. **新会话先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。R71 已收口，派 R72（输出三种 `<g>` 与 XML 缩进、组合图复用识别）。
 2. 后续轮次（用户 2026-12-20 需求）：R71 `<text>` 字号随缩放（契约/告警/文档/测试）；R72 三种 `<g>` id +
    缩进 + 组合复用识别；R73 门禁修复（`src/convert/traced.rs` 拆文件、旧 `--plot-margin 24` 句、两副本同步）。
 3. **每轮走同一条链**：动手前 `query <要改位置> --repo <本工具目录>` → 修 → `record` 入账 → 删驱动报告 →
