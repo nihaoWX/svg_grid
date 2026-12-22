@@ -60,3 +60,8 @@ cd <repo> && python3 docs/PITFALLS/round-data/R71/test.py                       
 SVG_GRID_BIN=/tmp/r71_before_bin/svg_grid python3 docs/PITFALLS/round-data/R71/test.py     # 有牙：59 pass / 21 fail rc=1
 SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R71/test.py                            # 缺二进制 rc=2
 """
+
+amendments = [
+  "R73 追加更正（不改上面旧字段）：family 第 2 条「定义体按宿主策略（viewBox pattern 与 position 宿主原样）」措辞过宽——R71 的 walk.rs 对所有 `<text>/<tspan>` 无条件调 rewrite_text_lengths(policy)，position 宿主上的 mask/clipPath body 文本被缩 24（R58 body_policy 当时只作用坐标；定义元素自身的继承 font-size 也漏了 body_policy 门控）；R72 修了子文本，R73 P1-1 连同定义元素自身属性/style 一起走 body_policy。",
+  "R73 追加更正：family 第 4 条「变异 7 个实跑全红」过宽——M6（None→Some(1.0)）实际只被单测 transform::text::tests::text_scale_factor_policy_table 打红（lib 523 pass/1 fail），R71 证据 80/0 仍绿；应记为 6 个证据级全红 + 1 个仅单测红。R73 已同步在 R72 meta amendments 与 issue #11 说明。",
+]

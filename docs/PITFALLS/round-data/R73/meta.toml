@@ -1,0 +1,64 @@
+id = "R73"
+date = "2026-12-22"
+verdict = "修复"
+
+family = [
+  "A（R72 评审 P1-1）：定义元素自身继承 `font-size`/inline style 走 body 门控。`src/transform/walk.rs:159-168` 新增 `is_def = body || matches!(element.name, \"mask\"|\"clipPath\"|\"pattern\"|\"marker\")`，`text_policy = if is_def { body_policy(policy).unwrap_or(ScalePolicy::None) } else { policy }`；`position`/`none` 下 `<mask font-size=12>`（attr 与 style）、`<clipPath>/<pattern>/<marker font-size=12>` 保持 12，`xy` 下缩 24；子 `<text>` 继承门控值；可见 mask 场景 d1render oracle xor (0,0)、cairosvg (0,0)，pin（R72 cfc180d）d1render (428,204)；**不**门控 `in_defs`：`<defs><g font-size=12><text>` 经 `<use>` 在 position 下仍缩 24。",
+  "B（R72 评审 P2-1）：定义体 `<text>/<tspan>` 非有限 `font-size`/`textLength` 在 `position`/`none` 下保留 W7。`src/transform/walk.rs:169-180` 对 text/tspan 始终调用 `rewrite_text_lengths(element, text_policy, ...)`；`src/transform/text.rs:97-119` `rewrite_style_font_size` 的 `None` 分支改为 `(None, scan_font_length_report(&style, \"font-size\"))` 并 record W7（值不改）；attr 的 `rewrite_text_attr` `None` 分支已扫描并记录。position/none 下 `<mask><text font-size=nan textLength=inf>` 打印 `2 attributes could not be rewritten, kept verbatim` 且值保持 nan/inf；style token nan 同样告警；`<g font-size=\"nan\">` 在 xy 下有意的**新增** W7 在 `ARCHITECTURE/warnings.md` 与测试锁定。",
+  "C（R72 评审 P3-1）：`src/groups.rs:16-34` `is_grid_id` 改为锚定判据 `svg_grid-(panel|cell|labels)\\d+` 与命名空间化末尾 `-svg_grid-(panel|cell|labels)\\d+`（纯字符串解析，无 regex 依赖）；`foo-svg_grid-cell`/`my-svg_grid-panel`/`svg_grid-decor` 不再被误判为产物，正常包 panel/cell 并加命名空间前缀；精确 wrapper id 仍整份复用（`groups::tests::grid_ids_are_exact_wrappers_only`）。",
+  "D（R72 评审 P3-2）：`docs/PITFALLS/round-data/R72/test.py` 去掉 `or True`、`lines[0] == lines[0]` 永真断言与 `for ...: pass` 死循环；E1 检查行尾空白/根行/尾行，E3 每个 wrapper 单独成行且缩进，G2 检查真实旧短语；三模式仍默认 72/0 rc=0、pin 46/26 rc=1。",
+  "E（R72 评审 P3-3/P3-4）：`R72/meta.toml` 追加 amendments（273→237，R71/meta 措辞与 R71 meta 更正只记于 R72 meta/issue #11 的说明）；`R71/meta.toml` 真正追加 amendments（过宽定义体措辞与 M6 仅单测红）；`R70/test.py` D5 改对 pre-R72 base 计数 `grown == 57`（对 pre-R70 base 为 56 保持有牙）；R32/R29/R30/R71 语义断言确认存在且可失败（报告写明）；R19/R57/R64b/R67/R70b/R71 计数快照更新 896/542/79/275。",
+  "F（P3-5 低优先）：`src/serialize.rs` 非 inline 元素纯空白孩子折叠成自闭合标签丢空白节点未改，登记在 `ARCHITECTURE/tag-protocol.md` 的 Known Issues（R73）。",
+  "G（门禁 D）：`src/convert/traced.rs`（50073 B）拆为 `src/convert/traced/{mod,detect,fingerprint,font,helpers,prefilter,report,tests}.rs`，最大 10073 B ≤20000 B，`mod` 声明无 `include!`，`pub(crate)` API `detect_source`/`render`/`TracedReport` 不变，行为与测试断言不变；R8/R9 全绿。",
+  "H（文档）：`ARCHITECTURE/warnings.md:79` W7 行补 R73 定义体/`<g font-size=nan>` 口径；`ARCHITECTURE/tag-protocol.md:36` Known Issues；`docs/`/`ARCHITECTURE/` 无旧 `--plot-margin 24`（唯一命中 `tests/user_tests/2026-12-19/README.md` 为用户只读文件不改，已写明）；指南两副本 `diff -rq` 空。",
+  "测试与证据：新增 `src/transform/tests_r73.rs` 8 条 lib 单测、`tests/selftest/compose/r73.rs` 4 条 selftest；总数 883→896 = 542 lib + 79 main + 275 selftest（只增不减）。新增 `docs/PITFALLS/round-data/R73/{test.py,meta.toml}`（390 行 58 checks，A–G/T 族）：默认 58 pass/0 fail rc=0；`SVG_GRID_BIN=/tmp/r73_pin_bin/svg_grid`（R72 cfc180d）46 pass/12 fail rc=1；`SVG_GRID_BIN=/tmp/r72_before_bin/svg_grid`（pre-R72）47 pass/11 fail rc=1；`SVG_GRID_BIN=/nope` rc=2。",
+  "验证：fmt/clippy `-D warnings` 绿；`cargo test --offline` 542+79+275=896 全绿；doctor 57 pass/0 fail/1 skip；install 后 `sha256sum target/release/svg_grid ~/.local/bin/svg_grid` 一致 `8833dff3…`；237 corpus convert 235 字节相同 + 2 双方 rc=1（mathtext 原有）；58 fixtures plot-grid 57 输出（1 双方失败），`--plan` 57/57 相同，d1render 57/57 像素相同。变异 4 条实跑全红（M1 `is_def = body` → tests_r73 definition_own_font_size_is_verbatim_under_position_and_none + sense_check...；M2 `text.rs` None→Vec::new → non_finite_style_font_size_on_definition_body_warns_under_position；M3 `groups.rs` 回退 starts_with/contains → groups::tests::grid_ids_are_exact_wrappers_only；M4 `is_def = body || in_defs` → defs_g_via_use_still_scales_under_position）。",
+]
+
+closures = [
+  { finding = "R73-F1", tier = "代码" },
+  { finding = "R73-F2", tier = "代码" },
+  { finding = "R73-F3", tier = "代码" },
+  { finding = "R73-F4", tier = "检查" },
+  { finding = "R73-F5", tier = "检查" },
+  { finding = "R73-F6", tier = "文档" },
+  { finding = "R73-F7", tier = "代码" },
+  { finding = "R73-F8", tier = "文档" },
+  { finding = "R73-F9", tier = "代码" },
+  { finding = "R73-F10", tier = "检查" },
+  { finding = "R73-F11", tier = "检查" },
+]
+
+run_before = [
+  "R3", "R4", "R5", "R6", "R7", "R10", "R11", "R25", "R28", "R29", "R30", "R31",
+  "R32", "R33", "R34", "R35", "R38", "R40", "R41", "R44", "R45", "R46", "R48",
+  "R49", "R53", "R55", "R57", "R70", "R71", "R72",
+]
+
+touched = [
+  { round = "R19", why = "BASELINE 883→896、COUNTS lib 533→542 / selftest 275，注释补 R73 +8 lib/+4 selftest" },
+  { round = "R57", why = "测试总数快照 883/533/79/271 → 896/542/79/275（A 族精确相等断言同步）" },
+  { round = "R64b", why = "BASELINE lib 533→542、selftest 275" },
+  { round = "R67", why = "D 族 gate 全树期望 PASS 883→896" },
+  { round = "R70", why = "D5 grown 56→57 改对 pre-R72 base 计数；meta amendments 追加说明" },
+  { round = "R70b", why = "D1/D2 计数快照 896/542/79/275 与 R73 +12 注释" },
+  { round = "R71", why = "D1 文档句兼容 R72/R73；D7/D8 计数快照 896/542/79/275；meta amendments 追加过宽措辞/M6 更正" },
+  { round = "R72", why = "P3-2 去永真断言/死循环；meta amendments 追加 273→237、R71 meta 更正与 R73 P1/P2/P3 处理" },
+]
+
+note = """
+为什么认定同类：R73 是 R72 评审报告（/tmp/r72_eval/evidence/REPORT.md，issue #11）列出的必修 P1-1/P2-1、P3 择要与 R8/R9 预存体积门禁（src/convert/traced.rs 50073 B > 20000 B）的修复轮；不新增功能。
+根因（已证）：`walk.rs` 只在进入定义元素孩子后翻转 `body`，定义元素自身 `font-size`/style 在 position/none 下被 `rewrite_inherited_font_size` 缩放（d1render 可见差 428/204）；`walk.rs` 对 `None` 策略短路跳过 `rewrite_text_lengths` 导致定义体非有限值丢 W7；`groups.rs` 用 `starts_with/contains` 过宽；`R72/test.py` 两处 `or True` 与一处自比较永真；`R70/test.py` D5 只算 56（漏 1 fixture）；`traced.rs` 单文件超限。
+怎么修：见 family A–H；测试新增 tests_r73.rs 8 条 + compose/r73.rs 4 条；旧证据计数快照与 amendments 同步；未改 PROGRESS.md/ARCHITECTURE.md（Arranger 负责）；docs/nh-figure 未改；R72 证据脚本与 R71 meta 按只增不改追加。
+旧证据主树：R57 37/0、R64b 0 failed、R70b 63/0、R71 80/0、R70 67/0、R8 全绿、R9 全绿、R72 默认 72/0；R19 仅 R18 嵌套预存/环境红（install.sh --dry-run 只装一个二进制的 2 条期望，base 已红，非 R73 引入）；R67 缺 /tmp/r67_before_bin（预存环境），R18 直接跑同 2 FAIL。
+未做项：P3-5 serialize 仅登记 Known Issues 未改；R18 install.sh dry-run 预存红未修（范围外）；R29/R30/R32 语义断言未改（只确认可失败并在报告写明）；{"R72/test.py"} 33413 B 为证据脚本不计源码限（src 最大 walk.rs 19643 B）。
+"""
+
+how_to_run = """
+cd <repo> && python3 docs/PITFALLS/round-data/R73/test.py                                      # rc=0（58 checks；A–G/T）
+SVG_GRID_BIN=/tmp/r73_pin_bin/svg_grid python3 docs/PITFALLS/round-data/R73/test.py            # 有牙：46 pass / 12 fail rc=1
+SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R73/test.py                               # 缺二进制 rc=2
+bash docs/PITFALLS/round-data/R49/run_old_evidence.sh [R...]                                  # 旧证据逐轮顶层跑（ran.txt 由脚本写）
+"""
+
+amendments = []

@@ -70,3 +70,9 @@ SVG_GRID_BIN=/tmp/r72_before_bin/svg_grid python3 docs/PITFALLS/round-data/R72/t
 SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R72/test.py                            # 缺二进制 rc=2
 bash docs/PITFALLS/round-data/R49/run_old_evidence.sh [R...]                               # 旧证据逐轮顶层跑（ran.txt 由脚本写）
 """
+
+amendments = [
+  "R73 追加更正（不改上面旧字段）：note 的 `273 corpus convert` 实为 237（`tests/**/*.svg`；235 字节相同 + 2 mathtext rc=1 双方失败），family 第 15 条的 237 正确，note 数字以 237 为准。",
+  "R73 追加更正：family/note 写 `R71/meta.toml` 已更正不实（commit cfc180d --name-only 无 R71/meta.toml）；R73 现在真正给 R71/meta.toml 追加 amendments（第 7/9 行过宽措辞与 M6 仅单测红的更正），旧字段保持只读。",
+  "R73 追加：R72 评审发现 P1-1（定义元素自身继承 font-size 在 position/none 下被缩放）与 P2-1（定义体文本非有限 font-size/textLength 在 position/none 下丢 W7）由 R73 修复；R72 测试漏掉这两类边界，R73/tests_r73.rs 与 compose/r73.rs 补测；P3-1 is_grid_id 锚定、P3-2 R72/test.py 永真改真断言、P3-4 R70 D5 grown 56→57、P3-5 serialize 纯空白孩子折叠登记 known limitation（tag-protocol.md）均由 R73 处理。",
+]

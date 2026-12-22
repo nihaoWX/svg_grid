@@ -105,3 +105,5 @@ mod tests_r64;
 mod tests_r67;
 #[cfg(test)]
 mod tests_r72;
+#[cfg(test)]
+mod tests_r73;

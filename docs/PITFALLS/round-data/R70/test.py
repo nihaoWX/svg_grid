@@ -50,6 +50,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 BIN = Path(os.environ.get("SVG_GRID_BIN", str(ROOT / "target/release/svg_grid")))
 PIN_BIN = Path(os.environ.get("SVG_GRID_PIN_BIN", "/tmp/r70_before_bin"))
+BASE72_BIN = Path(os.environ.get("SVG_GRID_BASE72_BIN", "/tmp/r72_before_bin/svg_grid"))
 VIS_BIN = Path(os.environ.get("SVG_GRID_PIN_BIN", str(BIN)))
 RENDER = Path(os.environ.get(
     "SVG_GRID_RENDER_BIN", "/tmp/d1_eval/render/target/release/d1render"))
@@ -482,10 +483,17 @@ def family_d():
     # Natural size is proven semantically by D7 (viewBox == tagged size) and
     # D7b; here we only require the formatting growth to be present on the
     # composed fixtures (base was a smaller minified SVG).
-    grown = sum(1 for k in nf if nf[k]["svg_bytes"] > bf[k]["svg_bytes"])
-    check(grown == 56,
-          "D5 calibrated to R72: pretty-printed/wrapped SVG bytes grow on 56 "
-          "composed fixtures (natural size proven by D7 viewBox)", grown)
+    # R73 P3-4: compare against the pre-R72 binary (R72 added indentation +
+    # wrapper groups; 57/58 composed fixtures grow, the failed mathtext fixture
+    # has no svg). Against the older pre-R70 binary one fixture shrinks (56),
+    # so the 57 assertion has teeth.
+    base72 = doctor_json(BASE72_BIN)
+    b72 = {f["id"]: f for f in base72["fixtures"]}
+    grown = sum(1 for k in nf if "svg_bytes" in nf[k] and "svg_bytes" in b72.get(k, {})
+                and nf[k]["svg_bytes"] > b72[k]["svg_bytes"])
+    check(grown == 57,
+          "D5 calibrated to R72: pretty-printed/wrapped SVG bytes grow on 57 "
+          "composed fixtures vs pre-R72 base (natural size proven by D7 viewBox)", grown)
     inkdiff = [(k, nf[k]["ink_pixels"], bf[k]["ink_pixels"]) for k in nf
                if nf[k].get("ink_pixels") != bf[k].get("ink_pixels")]
     check(len(inkdiff) == 5 and all(abs(a - b) <= 14 for _, a, b in inkdiff),

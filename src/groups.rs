@@ -7,15 +7,30 @@
 
 use crate::dom;
 
-/// True when the subtree carries an svg_grid wrapper: `id="svg_grid-…"` (or the
-/// already-namespaced `…-svg_grid-…` form from an earlier composition). The key is
-/// the `svg_grid-` prefix on `<g>` ids, per `INSTRUCTIONS.md`.
+/// True when the subtree carries an svg_grid wrapper: an anchored
+/// `id="svg_grid-(panel|cell|labels)<digits>"`, or the already-namespaced
+/// `…-svg_grid-(panel|cell|labels)<digits>` form from an earlier composition.
+/// The key is the exact wrapper grammar per `INSTRUCTIONS.md`; an unanchored
+/// prefix/substring match would mistake ordinary ids such as `foo-svg_grid-cell`
+/// or `svg_grid-decor` for a product and skip wrapping (R73 P3-1).
 pub(crate) fn has_svg_grid_groups(root: &dom::Element) -> bool {
+    fn is_grid_suffix(rest: &str) -> bool {
+        let Some(digits) = rest
+            .strip_prefix("panel")
+            .or_else(|| rest.strip_prefix("cell"))
+            .or_else(|| rest.strip_prefix("labels"))
+        else {
+            return false;
+        };
+        !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+    }
+
     fn is_grid_id(id: &str) -> bool {
-        id.starts_with("svg_grid-")
-            || id.contains("-svg_grid-panel")
-            || id.contains("-svg_grid-cell")
-            || id.contains("-svg_grid-labels")
+        let plain = id.strip_prefix("svg_grid-").is_some_and(is_grid_suffix);
+        let namespaced = id
+            .rsplit_once("-svg_grid-")
+            .is_some_and(|(_, rest)| is_grid_suffix(rest));
+        plain || namespaced
     }
     fn walk(element: &dom::Element) -> bool {
         if element.name == "g" && element.attr("id").is_some_and(is_grid_id) {
@@ -94,5 +109,42 @@ pub(crate) fn svg_grid_element(id: &str, children: Vec<dom::Node>) -> dom::Eleme
         name: "g".to_string(),
         attrs: vec![("id".to_string(), id.to_string())],
         children,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_svg_grid_groups;
+    use crate::dom;
+
+    fn root(id: &str) -> dom::Element {
+        dom::parse(&format!(r#"<svg><g id="{id}"/></svg>"#)).unwrap()
+    }
+
+    #[test]
+    fn grid_ids_are_exact_wrappers_only() {
+        for id in [
+            "svg_grid-panel1",
+            "svg_grid-cell12",
+            "svg_grid-labels1",
+            "svg-grid-cell0-svg_grid-panel1",
+            "svg-grid-cell0-svg_grid-cell1",
+            "x-svg_grid-labels3",
+        ] {
+            assert!(has_svg_grid_groups(&root(id)), "{id} is a wrapper");
+        }
+        for id in [
+            "foo-svg_grid-cell",
+            "my-svg_grid-panel",
+            "svg_grid-decor",
+            "svg_grid-notes",
+            "svg_grid-panel",
+            "svg_grid-cellx",
+            "svg_grid-cell1-extra",
+            "xsvg_grid-panel1",
+            "svg-grid-cell0-svg_grid-cellx",
+        ] {
+            assert!(!has_svg_grid_groups(&root(id)), "{id} is not a wrapper");
+        }
     }
 }

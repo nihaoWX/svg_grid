@@ -554,16 +554,16 @@ def family_d():
     r67 = read("docs/PITFALLS/round-data/R67/test.py")
     # R72 moves the shared exact snapshot on to 883/533/271; the R71 note must
     # still be present (R71's own contract check is D1).
-    check(re.search(r"^BASELINE = 883\b", r19, re.M) is not None
-          and '"unittests src/lib.rs": 533' in r19
+    check(re.search(r"^BASELINE = 896\b", r19, re.M) is not None
+          and '"unittests src/lib.rs": 542' in r19
           and '"unittests src/main.rs": 79' in r19
-          and '"tests/selftest/main.rs": 271' in r19
-          and "R71 加 13 条" in r19 and "R72 加 9 条" in r19,
-          "D7 R19 snapshot 883 = 533 + 79 + 271 with R71/R72 notes")
-    check("883 = 533 + 79 + 271" in r57 and "== baseline == 883" in r57
-          and '"unittests src/lib.rs": 533' in r64b
-          and "PASS  883 `#[test]`" in r67,
-          "D8 R57/R64b/R67 count snapshots updated to 883/533/271")
+          and '"tests/selftest/main.rs": 275' in r19
+          and "R71 加 13 条" in r19 and "R72 加 9 条" in r19 and "R73 加 9 条" in r19,
+          "D7 R19 snapshot 896 = 542 + 79 + 275 with R71/R72/R73 notes")
+    check("896 = 542 + 79 + 275" in r57 and "== baseline == 896" in r57
+          and '"unittests src/lib.rs": 542' in r64b
+          and "PASS  896 `#[test]`" in r67,
+          "D8 R57/R64b/R67 count snapshots updated to 896/542/79/275")
     limits = ["src/transform/text.rs", "src/transform/tests_r71.rs",
               "src/transform/walk.rs", "src/style.rs", "src/warnings/mod.rs",
               "src/convert/cli.rs"]

@@ -26,7 +26,7 @@
 
 use crate::dom::Element;
 use crate::geom::Rect;
-use crate::style::{is_absolute_font_unit, scale_font_length_report};
+use crate::style::{is_absolute_font_unit, scale_font_length_report, scan_font_length_report};
 use crate::warnings::Passthroughs;
 
 use super::lengths::{note_non_finite, note_overflow, scaled_finite};
@@ -100,20 +100,21 @@ fn rewrite_style_font_size(
     index: usize,
     passthroughs: &mut Passthroughs,
 ) {
-    if let Some(factor) = factor {
-        if let Some(style) = element.attr("style").map(str::to_string) {
-            let (scaled, kept) = scale_font_length_report(&style, "font-size", factor);
-            if let Some(scaled) = scaled {
-                element.set_attr("style", scaled);
-            }
-            for token in kept {
-                passthroughs.record(
-                    index,
-                    &element.name,
-                    "font-size",
-                    format!("style token {token:?} kept verbatim: not finite"),
-                );
-            }
+    if let Some(style) = element.attr("style").map(str::to_string) {
+        let (scaled, kept) = match factor {
+            Some(factor) => scale_font_length_report(&style, "font-size", factor),
+            None => (None, scan_font_length_report(&style, "font-size")),
+        };
+        if let Some(scaled) = scaled {
+            element.set_attr("style", scaled);
+        }
+        for token in kept {
+            passthroughs.record(
+                index,
+                &element.name,
+                "font-size",
+                format!("style token {token:?} kept verbatim: not finite"),
+            );
         }
     }
 }

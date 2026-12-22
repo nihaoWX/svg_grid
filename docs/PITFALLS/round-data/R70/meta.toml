@@ -67,3 +67,7 @@ SVG_GRID_PIN_BIN=/tmp/r70_before_bin python3 docs/PITFALLS/round-data/R70/test.p
 SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R70/test.py                    # 缺二进制 rc=2
 # D 族 B 族需要 /tmp/d1_eval/render/target/release/d1render + fontlib（可缺省时 fail-closed rc=2）
 """
+
+amendments = [
+  "R73 追加更正（不改上面旧字段）：touched 中 `R70` D5 原写 56 个产物字节因 R72 缩进/包裹变大少算 1，实测 57/57 输出 fixtures 字节变大（min 5975 vs 5518、max 60059 vs 41417）；R73 已把 R70/test.py D5 改为 grown == 57 并保留有牙断言。",
+]

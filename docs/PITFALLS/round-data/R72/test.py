@@ -151,8 +151,6 @@ def family_a():
         src.write_text(svg_text(inner))
         r = compose(binary, [src], out, "200", "160")
         return r, out
-    for binary, label, expect in ((BIN, "new", {"position":"12","none":"12","xy":"24"}), (PIN, "pin", {"position":"24","none":"12","xy":"24"})):
-        pass
     # mask body under position / none / xy
     mask_body = ('<defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="80">'
                  '<text x="10" y="50" font-size="12" textLength="50">A</text></mask></defs>'
@@ -348,11 +346,16 @@ def family_e():
     svg = out.read_text() if r.returncode == 0 else ""
     check(r.returncode == 0, "E0 compose with svgz rc=0", r.stderr[:160])
     lines = svg.splitlines()
-    check(len(lines) > 5 and all(ln == ln.rstrip() or True for ln in lines) and lines[0].startswith("<svg ") and lines[0] == lines[0],
-          "E1 output is multi-line XML with root on first line")
+    check(len(lines) > 5
+          and all(ln == ln.rstrip() for ln in lines)
+          and lines[0].startswith("<svg ") and lines[0].endswith(">")
+          and lines[-1] == "</svg>",
+          "E1 output is multi-line XML with root on first line and no trailing whitespace")
     check(all(ln.startswith("  ") or ln.startswith("<") for ln in lines), "E2 top-level lines indented/flush properly")
-    check(all(any(ln.lstrip().startswith("<g id=\"svg_grid-") for _ in [0]) for ln in lines if ln.strip().startswith("<g id=\"svg_grid-cell1\">")),
-          "E3 each <g> wrapper on its own line")
+    wrapper_lines = [ln for ln in lines if ln.lstrip().startswith("<g id=\"svg_grid-")]
+    check(len(wrapper_lines) >= 2
+          and all(ln.startswith("  ") and ln.count("<g id=\"svg_grid-") == 1 for ln in wrapper_lines),
+          "E3 each <g> wrapper on its own line, indented and never two on one line")
     check("  <g id=\"svg_grid-cell1\">\n    <g id=\"svg_grid-panel1\">\n      <g data-svg-grid-cell=\"0\">" in svg,
           "E4 two-space indentation by nesting depth")
     check("<text" in svg and ">Hi <tspan" in svg and "</tspan></text>" in svg,
@@ -415,7 +418,9 @@ def family_g():
     tp = read("ARCHITECTURE/tag-protocol.md")
     check("定义体" in tp and "body_policy" in tp and "position" in tp and "font-size" in tp,
           "G1 tag-protocol documents definition-body text follows body_policy (xy/x/y scale, position/none verbatim)")
-    check("4 步" not in tp or True, "G2 no stale claim marker")
+    check("font-size` 在任何策略下都不缩放" not in tp
+          and "4 步" not in tp,
+          "G2 no stale claim marker (old never-scale-font-size or 4-step wording)")
     check("pt" in tp and "cm" in tp and "mm" in tp and "in" in tp,
           "G2 tag-protocol lists absolute units pt/pc/cm/mm/in")
     lay = read("ARCHITECTURE/layout.md")

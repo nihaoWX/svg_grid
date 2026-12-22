@@ -149,33 +149,47 @@ pub(super) fn transform_element(
     // overshoot where `mask`/`clipPath` bodies were still doubled under
     // `position`). Both the attribute and an inline `style="font-size: 12px"` are
     // rewritten.
-    let text_policy = if body {
-        body_policy(policy)
+    // R73 P1-1: a definition element's **own** inherited `font-size` (and inline
+    // style) is part of the definition body too, so it follows the same
+    // `body_policy` gate as its children (a `position`/`none` host keeps
+    // `<mask>/<clipPath>/<pattern>/<marker font-size="12">` at 12; the R72 gate
+    // only flipped `body` after entering the children). `in_defs` is deliberately
+    // NOT included: a plain `<g font-size="12">` in `<defs>` is a `<use>` target
+    // and still scales with the referencing panel (R72 family A4).
+    let is_def = body
+        || matches!(
+            element.name.as_str(),
+            "mask" | "clipPath" | "pattern" | "marker"
+        );
+    let text_policy = if is_def {
+        body_policy(policy).unwrap_or(ScalePolicy::None)
     } else {
-        Some(policy)
+        policy
     };
-    if let Some(text_policy) = text_policy {
-        if matches!(element.name.as_str(), "text" | "tspan") {
-            rewrite_text_lengths(
-                element,
-                text_policy,
-                context.source,
-                context.target,
-                context.index,
-                passthroughs,
-            );
-        } else {
-            // An inherited `font-size` on e.g. `<g font-size="12">` scales with the
-            // panel too (R72); plain non-text elements without one are a no-op.
-            rewrite_inherited_font_size(
-                element,
-                text_policy,
-                context.source,
-                context.target,
-                context.index,
-                passthroughs,
-            );
-        }
+    // R73 P2-1: a `None` policy still scans the text lengths for non-finite
+    // values and records W7 (the value is kept verbatim, never rewritten), so
+    // position/none definition bodies speak exactly like the pre-R72 base.
+    if matches!(element.name.as_str(), "text" | "tspan") {
+        rewrite_text_lengths(
+            element,
+            text_policy,
+            context.source,
+            context.target,
+            context.index,
+            passthroughs,
+        );
+    } else {
+        // An inherited `font-size` on e.g. `<g font-size="12">` scales with the
+        // panel too (R72); plain non-text elements without one are a no-op. A
+        // non-finite inherited `font-size` is always reported as W7 (R73).
+        rewrite_inherited_font_size(
+            element,
+            text_policy,
+            context.source,
+            context.target,
+            context.index,
+            passthroughs,
+        );
     }
 
     // A `<pattern>` body is **tile local** in both renderers: the tile box

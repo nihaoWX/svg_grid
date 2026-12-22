@@ -33,6 +33,8 @@ panel/cell/labels `<g>`）时复用既有分组、不再重复包内层；作为
 最外层加新 panel/cell 组并由 `namespace_ids` 命名空间化内部 id 保证全文档唯一。`dom::serialize` 输出两空格缩进的换行 XML
 （`--output-svgz` 同一序列化，压缩后解压逐字节一致）；文本节点内容不插入影响渲染的空白，`<text>`/`<tspan>` 保持行内。
 
+**已知限制（Known Issues，R73 登记）**：`src/serialize.rs` 对**非 inline 元素**（不在 `<text>`/`<tspan>`/`<textPath>` 子树）其孩子**全为纯空白文本节点**时会折叠成自闭合标签并丢掉这些空白节点（极端输入；未见渲染差异）。不属于本轮修复范围，保留现状并在此登记。
+
 **产物不含面板盒**：`convert` 与 `plot-grid` 的产物都不再发出任何
 `<rect data-panel-box="main" .../>`。老式手工输入若仍带这个隐藏 rect，作为**兼容输入**接受，
 但产物里会被清除；`plot-grid` 定位面板几何时优先用它（兼容老输入），没有则回退到画布盒

@@ -33,7 +33,7 @@ pub(crate) fn scale_length_report(
     factor: f32,
 ) -> (Option<String>, Vec<String>) {
     let mut kept = Vec::new();
-    let scaled = scale_length_inner(style, prop, factor, &mut kept, false);
+    let scaled = scale_length_inner(style, prop, Some(factor), &mut kept, false);
     (scaled, kept)
 }
 
@@ -48,8 +48,17 @@ pub(crate) fn scale_font_length_report(
     factor: f32,
 ) -> (Option<String>, Vec<String>) {
     let mut kept = Vec::new();
-    let scaled = scale_length_inner(style, prop, factor, &mut kept, true);
+    let scaled = scale_length_inner(style, prop, Some(factor), &mut kept, true);
     (scaled, kept)
+}
+
+/// Scan `font-size` declarations for non-finite tokens without rewriting any
+/// value (R73 P2-1: a `position`/`none` definition body keeps its text
+/// verbatim but must still record W7 for `font-size: nan` / `inf`).
+pub(crate) fn scan_font_length_report(style: &str, prop: &str) -> Vec<String> {
+    let mut kept = Vec::new();
+    let _ = scale_length_inner(style, prop, None, &mut kept, true);
+    kept
 }
 
 /// Text-related lengths accept the CSS absolute units we can multiply safely.
@@ -62,7 +71,7 @@ pub(crate) fn is_absolute_font_unit(suffix: &str) -> bool {
 fn scale_length_inner(
     style: &str,
     prop: &str,
-    factor: f32,
+    factor: Option<f32>,
     kept: &mut Vec<String>,
     absolute_only: bool,
 ) -> Option<String> {
@@ -106,7 +115,7 @@ fn scale_length_inner(
 fn rewrite_declaration(
     declaration: &str,
     prop: &str,
-    factor: f32,
+    factor: Option<f32>,
     kept: &mut Vec<String>,
     absolute_only: bool,
 ) -> Option<String> {
@@ -143,7 +152,7 @@ fn split_leading_comments(declaration: &str) -> (&str, &str) {
 /// (whitespace / commas) verbatim.
 fn scale_value(
     value: &str,
-    factor: f32,
+    factor: Option<f32>,
     kept: &mut Vec<String>,
     absolute_only: bool,
 ) -> Option<String> {
@@ -187,7 +196,7 @@ fn scale_value(
 /// no parseable numeric prefix.
 fn scale_token(
     token: &str,
-    factor: f32,
+    factor: Option<f32>,
     kept: &mut Vec<String>,
     absolute_only: bool,
 ) -> Option<String> {
@@ -221,6 +230,9 @@ fn scale_token(
         // `em`/`%`/… are relative to the parent font size: leave the token alone.
         return None;
     }
+    // `None` is the scan-only path (R73 P2-1): report non-finite tokens above,
+    // but never rewrite a finite one.
+    let factor = factor?;
     let scaled = value * factor;
     if !scaled.is_finite() {
         kept.push(token.to_string());
