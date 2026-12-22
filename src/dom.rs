@@ -1,5 +1,5 @@
-use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
-use quick_xml::{Reader, Writer};
+use quick_xml::events::{BytesStart, Event};
+use quick_xml::Reader;
 
 use crate::{Result, SvgGridError};
 
@@ -258,11 +258,7 @@ pub fn parse(svg: &str) -> Result<Element> {
 }
 
 pub fn serialize(root: &Element) -> Result<String> {
-    let mut writer = Writer::new(Vec::new());
-    write_element(&mut writer, root)?;
-    String::from_utf8(writer.into_inner()).map_err(|error| {
-        SvgGridError::InvalidInput(format!("serialized SVG is not UTF-8: {error}"))
-    })
+    crate::serialize::serialize(root)
 }
 
 fn element_from_start(reader: &Reader<&[u8]>, start: &BytesStart<'_>) -> Result<Element> {
@@ -309,28 +305,6 @@ fn push_element(stack: &mut [Element], root: &mut Option<Element>, element: Elem
             "SVG input contains multiple root elements".to_string(),
         ));
     }
-    Ok(())
-}
-
-fn write_element(writer: &mut Writer<Vec<u8>>, element: &Element) -> Result<()> {
-    let mut start = BytesStart::new(element.name.as_str());
-    for (name, value) in &element.attrs {
-        start.push_attribute((name.as_str(), value.as_str()));
-    }
-
-    if element.children.is_empty() {
-        writer.write_event(Event::Empty(start))?;
-        return Ok(());
-    }
-
-    writer.write_event(Event::Start(start))?;
-    for child in &element.children {
-        match child {
-            Node::Element(child_element) => write_element(writer, child_element)?,
-            Node::Text(text) => writer.write_event(Event::Text(BytesText::new(text)))?,
-        }
-    }
-    writer.write_event(Event::End(BytesEnd::new(element.name.as_str())))?;
     Ok(())
 }
 

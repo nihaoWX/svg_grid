@@ -40,7 +40,8 @@ pub(crate) fn scale_length_report(
 /// Like [`scale_length_report`], but for `font-size` (round-data/R71): relative
 /// units (`em`, `%`, …) are left verbatim because they are already relative to the
 /// parent font size — multiplying `120%` by the panel factor would double-scale.
-/// Only a unitless number or a `px` suffix is multiplied.
+/// Absolute units (bare/`px`/`pt`/`pc`/`cm`/`mm`/`in`) are multiplied, keeping the
+/// suffix verbatim (R72: `12pt` → `24pt` under factor 2).
 pub(crate) fn scale_font_length_report(
     style: &str,
     prop: &str,
@@ -49,6 +50,13 @@ pub(crate) fn scale_font_length_report(
     let mut kept = Vec::new();
     let scaled = scale_length_inner(style, prop, factor, &mut kept, true);
     (scaled, kept)
+}
+
+/// Text-related lengths accept the CSS absolute units we can multiply safely.
+/// Other suffixes (`em`, `%`, `ex`, `rem`, …) are relative to an ancestor font
+/// size and stay verbatim (see [`scale_token`] and `transform::text`).
+pub(crate) fn is_absolute_font_unit(suffix: &str) -> bool {
+    matches!(suffix, "" | "px" | "pt" | "pc" | "cm" | "mm" | "in")
 }
 
 fn scale_length_inner(
@@ -91,6 +99,10 @@ fn scale_length_inner(
 }
 
 /// Rewrite one `name: value` declaration when `name` (trimmed) equals `prop`.
+///
+/// Leading CSS comments are skipped when matching the property name and kept
+/// verbatim in the rewritten declaration (`/* c */ font-size: 12px` →
+/// `/* c */ font-size: 24px`); all other text around the value is preserved.
 fn rewrite_declaration(
     declaration: &str,
     prop: &str,
@@ -98,12 +110,33 @@ fn rewrite_declaration(
     kept: &mut Vec<String>,
     absolute_only: bool,
 ) -> Option<String> {
-    let (name, value) = declaration.split_once(':')?;
+    let (prefix, body) = split_leading_comments(declaration);
+    let (name, value) = body.split_once(':')?;
     if name.trim() != prop {
         return None;
     }
     let value = scale_value(value, factor, kept, absolute_only)?;
-    Some(format!("{name}:{value}"))
+    Some(format!("{prefix}{name}:{value}"))
+}
+
+/// Split leading whitespace and `/* ... */` comments from a declaration. An
+/// unterminated comment is not a comment and stays in the body.
+fn split_leading_comments(declaration: &str) -> (&str, &str) {
+    let bytes = declaration.as_bytes();
+    let mut i = 0;
+    loop {
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if declaration[i..].starts_with("/*") {
+            if let Some(end) = declaration[i + 2..].find("*/") {
+                i += 2 + end + 2;
+                continue;
+            }
+        }
+        break;
+    }
+    (&declaration[..i], &declaration[i..])
 }
 
 /// Scale every numeric token in a declaration value, preserving the separators
@@ -184,7 +217,7 @@ fn scale_token(
         return None;
     }
     let suffix = &token[number_end..];
-    if absolute_only && !(suffix.is_empty() || suffix == "px") {
+    if absolute_only && !is_absolute_font_unit(suffix) {
         // `em`/`%`/… are relative to the parent font size: leave the token alone.
         return None;
     }

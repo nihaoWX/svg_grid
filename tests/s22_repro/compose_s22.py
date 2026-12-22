@@ -20,11 +20,12 @@ Pipeline (all outputs land in ``out/``; the research project is only ever READ):
      the hand-computed ``aspects`` / block heights used to be fed as;
   4. assert, for every block and every cell, that the composed ``cell/canvas``
      scale is ~1 — i.e. that each panel was drawn at the size of the cell it
-     occupies.  The tag protocol never rescales ``font-size``, so a panel drawn
-     at design size and upscaled into a cell keeps its text too small; drawing it
-     already at cell size (``make_panels_svg.py --scale-to-cell``) makes
-     ``sx = cell.w/canvas.w`` and ``sy = cell.h/canvas.h`` both ~1, so the text
-     comes out at its design proportion.  This is checked both analytically and
+     occupies.  Since R71 the tag protocol rescales ``font-size``/``textLength``
+     with the panel (geometric mean under ``xy``/``position``), so upscaling no
+     longer leaves text at its design size; drawing it already at cell size
+     (``make_panels_svg.py --scale-to-cell``) still makes ``sx = cell.w/canvas.w``
+     and ``sy = cell.h/canvas.h`` both ~1, so text, point radii and relative
+     units all come out at their design proportion with no residual.  This is checked both analytically and
      by parsing the composed SVG: each panel's full-canvas background polygon
      must land on exactly its expected cell rectangle;
   5. render ``FigureS22.png`` at 600 dpi, verify the paper rules from

@@ -174,9 +174,17 @@ fn a_symbol_with_a_viewbox_keeps_its_body_verbatim() {
 <g data-scale="xy"><use href="#s" x="10" y="10" width="20" height="20"/></g>"##,
     );
     let expected = r##"<svg width="100" height="80" viewBox="0 0 100 80" xmlns="http://www.w3.org/2000/svg">
-<rect data-panel-box="main" x="0" y="0" width="100" height="80" fill="none" stroke="none"/>
-<defs><symbol id="s" viewBox="0 0 10 10"><rect width="10" height="10" fill="#000" x="0" y="0"/></symbol></defs>
-<g data-scale="xy"><use href="#s" x="20" y="20" width="40" height="40"/></g></svg>"##;
+  <rect data-panel-box="main" x="0" y="0" width="100" height="80" fill="none" stroke="none"/>
+  <defs>
+    <symbol id="s" viewBox="0 0 10 10">
+      <rect width="10" height="10" fill="#000" x="0" y="0"/>
+    </symbol>
+  </defs>
+  <g data-scale="xy">
+    <use href="#s" x="20" y="20" width="40" height="40"/>
+  </g>
+</svg>
+"##;
     assert_eq!(out, expected);
 }
 
@@ -196,11 +204,18 @@ fn a_use_inside_a_viewbox_pattern_body_stays_verbatim() {
 <use href="#r" x="0" y="0"/></pattern></defs>
 <g data-scale="xy"><rect width="100" height="80" fill="url(#p)"/></g>"##);
     let expected = r##"<svg width="100" height="80" viewBox="0 0 100 80" xmlns="http://www.w3.org/2000/svg">
-<rect data-panel-box="main" x="0" y="0" width="100" height="80" fill="none" stroke="none"/>
-<defs><rect id="r" width="10" height="10" fill="#000" x="0" y="0"/>
-<pattern id="p" patternUnits="userSpaceOnUse" width="20" height="20" viewBox="0 0 10 10">
-<use href="#r" x="0" y="0"/></pattern></defs>
-<g data-scale="xy"><rect width="200" height="160" fill="url(#p)" x="0" y="0"/></g></svg>"##;
+  <rect data-panel-box="main" x="0" y="0" width="100" height="80" fill="none" stroke="none"/>
+  <defs>
+    <rect id="r" width="10" height="10" fill="#000" x="0" y="0"/>
+    <pattern id="p" patternUnits="userSpaceOnUse" width="20" height="20" viewBox="0 0 10 10">
+      <use href="#r" x="0" y="0"/>
+    </pattern>
+  </defs>
+  <g data-scale="xy">
+    <rect width="200" height="160" fill="url(#p)" x="0" y="0"/>
+  </g>
+</svg>
+"##;
     assert_eq!(out, expected);
 }
 

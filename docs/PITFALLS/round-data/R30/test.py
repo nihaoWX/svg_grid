@@ -83,10 +83,15 @@ def compose(inputs, extra, tmp, name):
 def cell_origins(text, cell_w, cell_h):
     """R68: derive each cell origin from its position circle (source canvas
     100×80, circle at (50,40)); products no longer emit a panel box."""
+    # R72: the cell wrapper `<g id="svg_grid-cellN">` and indentation sit
+    # between `data-svg-grid-cell` and the scaled circle; skip any intervening
+    # opening `<g>` tags (e.g. the `svg_grid-panelN` wrapper) so the origin
+    # assertion stays semantic.
     found = re.findall(
-        r'data-svg-grid-cell="(\d+)">\s*<g data-scale="position"><circle '
-        r'cx="([0-9.eE+-]+)" cy="([0-9.eE+-]+)"',
+        r'data-svg-grid-cell="(\d+)"[^>]*>(?:(?!data-svg-grid-cell).)*?'
+        r'<g data-scale="position">\s*<circle\s+cx="([0-9.eE+-]+)"\s+cy="([0-9.eE+-]+)"',
         text,
+        re.S,
     )
     sx, sy = cell_w / 100.0, cell_h / 80.0
     return {

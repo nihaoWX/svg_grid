@@ -35,7 +35,9 @@ def assert_unit_scale(name, canvas, cells, tol=1e-4):
 
     ``scale_panel_to_cell`` uses ``sx = cell.w/canvas.w`` and
     ``sy = cell.h/canvas.h`` independently; if either is far from 1 the panel is
-    stretched, and (because ``font-size`` is never rescaled) its text is wrong.
+    stretched; since R71 ``font-size``/``textLength`` scale with the panel
+    (geometric mean), but non-text point lengths still only follow ``sx``/``sy``
+    exactly at unit scale, so this still guards a clean composition.
     """
     for (cw, ch), (x, y, w, h) in zip(canvas, cells):
         sx, sy = w / cw, h / ch

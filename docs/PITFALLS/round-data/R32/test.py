@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[4]
 BIN = ROOT / "target" / "debug" / "svg_grid"
@@ -133,12 +134,29 @@ def main() -> int:
         tagged_run = plot(tagged, tagged_out, "--width", "600", "--ncol", "1")
         check("tagged input rc=0", tagged_run.returncode == 0, tagged_run.stderr.decode())
         check("tagged input stderr is empty", tagged_run.stderr == b"")
+        # R72 recalibration: the old assertion compared a SHA-256 against the
+        # minified R68/R70 byte layout. R72's readable indentation and
+        # svg_grid-* wrapper groups change bytes; pin the semantics instead
+        # (tagged input stays tagged, hidden panel box is gone, new outer
+        # groups and the inner scaled cell are present and parse as XML).
+        tagged_text = tagged_out.read_text() if tagged_out.exists() else ""
+        tagged_ok = False
+        try:
+            root = ET.fromstring(tagged_text)
+            ns = "{http://www.w3.org/2000/svg}"
+            cells = [n for n in root.iter(ns + "g") if n.get("id") == "svg_grid-cell1"]
+            panels = [n for n in root.iter(ns + "g") if n.get("id") == "svg_grid-panel1"]
+            inner = [n for n in root.iter(ns + "g") if n.get("data-svg-grid-cell") == "0"]
+            tagged_ok = (len(cells) == 1 and len(panels) == 1 and len(inner) == 1
+                         and "data-panel-box" not in tagged_text)
+            tagged_ok = tagged_ok and '\n  <g id="svg_grid-cell1">' in tagged_text
+        except ET.ParseError:
+            tagged_ok = False
         check(
-            "tagged output matches the R68 baseline + R70 default margin (hidden panel box removed)",
-            hashlib.sha256(tagged_out.read_bytes()).hexdigest()
-            == "8482e9f50ba3c4532007f475d5147ea4ad389980cb0a9deb4b58ce7c9699114f"
-            if tagged_out.exists()
-            else False,
+            "tagged output keeps the R72 semantic contract (no panel box, "
+            "cell1/panel1 wrappers, inner cell 0, pretty XML)",
+            tagged_ok,
+            tagged_text[:300],
         )
 
         # 5. an unsupported untagged input fails closed: rc=2, reason + fix, no output

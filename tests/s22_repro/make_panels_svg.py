@@ -25,11 +25,11 @@ Two output modes
 **sized** (``--scale-to-cell --target-width 4961``) — every panel re-rendered at
 the size of the S22 grid cell it will occupy, written to ``out/panels_sized``.
 
-Why the sized mode exists: the ``svg_grid`` tag protocol never rescales
-``font-size`` (``tools/svg_grid/src/transform.rs`` only rewrites geometry,
-``stroke-width`` and radii).  A panel drawn at its design size and then blown up
-into a cell therefore keeps its text at the design point size while its geometry
-grows, so the text ends up far too small relative to the panel.  The fix is to
+Why the sized mode exists: in the pre-R71 contract the tag protocol never
+rescaled ``font-size``; since R71 it rescales ``font-size``/``textLength`` with
+the panel (geometric mean under ``xy``/``position``, axis factor under ``x``/``y``),
+but drawing the panel already at cell size still keeps ``s = cell/canvas`` ≈ 1 so
+point radii, relative units and W7 lenient values stay exact as well.  The fix is to
 draw the panel *already* at cell size: multiply ``figsize`` AND every
 point-valued rcParam (font sizes, line widths, marker sizes, tick sizes/pads,
 legend metrics) by one factor ``k_p``.  The panel is then scaled

@@ -2,6 +2,7 @@ pub mod convert;
 mod dom;
 mod error;
 mod geom;
+mod groups;
 pub mod home;
 mod ink;
 mod input;
@@ -19,6 +20,7 @@ mod output;
 mod path;
 mod plan;
 mod raster;
+mod serialize;
 mod style;
 pub(crate) mod transform;
 mod warnings;
@@ -244,82 +246,85 @@ pub fn plot_grid_with_diagnostics_and_traced(
     // check that keeps that silent ink loss from shipping (round-data/R16).
     let mut dangling = Vec::new();
 
-    let mut output = dom::Element {
-        name: "svg".to_string(),
-        attrs: vec![
-            ("width".to_string(), format_number(canvas_width)),
-            ("height".to_string(), format_number(canvas_height)),
-            (
-                "viewBox".to_string(),
-                format!(
-                    "0 0 {} {}",
-                    format_number(canvas_width),
-                    format_number(canvas_height)
-                ),
-            ),
-            (
-                "xmlns".to_string(),
-                "http://www.w3.org/2000/svg".to_string(),
-            ),
-        ],
-        children: Vec::new(),
-    };
-    // R68: no root panel box is emitted (hidden `data-panel-box="main"` rects
-    // were redundant); the white background stays. Inputs that still carry a
-    // legacy panel box have it stripped before their subtree is transformed.
-    output.children.push(dom::Node::Element(dom::Element {
-        name: "rect".to_string(),
-        attrs: vec![
-            ("x".to_string(), "0".to_string()),
-            ("y".to_string(), "0".to_string()),
-            ("width".to_string(), format_number(canvas_width)),
-            ("height".to_string(), format_number(canvas_height)),
-            ("fill".to_string(), "#FFFFFF".to_string()),
-            ("stroke".to_string(), "none".to_string()),
-        ],
-        children: Vec::new(),
-    }));
-
+    let mut output = groups::output_root(canvas_width, canvas_height);
+    let total_slots = prepared.len();
+    let mut panel_ordinal = 0usize;
+    let mut labels_ordinal = 0usize;
     for (index, input) in prepared.into_iter().enumerate() {
         let cell = grid.cells[index];
-        let Some(PreparedInput {
+        let label = spec
+            .labels
+            .as_ref()
+            .and_then(|labels| labels::build(index, cell, spec.width, labels));
+        let mut panel_group = None;
+        if let Some(PreparedInput {
             mut root,
             panel,
             canvas,
             auto_converted: _,
             traced: _,
         }) = input
-        else {
-            // A spacer draws nothing, but an explicit `--labels` entry for this
-            // slot is still honoured: `NULL` occupies a cell, so its letter is
-            // drawn at the empty cell's top-left (INSTRUCTIONS.md `--labels`).
-            if let Some(labels) = &spec.labels {
-                if let Some(label) = labels::build(index, cell, spec.width, labels) {
-                    output.children.push(dom::Node::Element(label));
-                }
+        {
+            geom::strip_panel_boxes(&mut root);
+            let target_panel = geom::scale_panel_to_cell(panel, canvas, cell)?;
+            transform::transform_svg(&mut root, panel, target_panel, index, &mut passthroughs)?;
+            // W9 is checked on the input's own subtree, before the ids are namespaced,
+            // so the message names the id exactly as the source file spells it.
+            dangling.extend(warnings::dangling_references(&root, index));
+            let composite = groups::has_svg_grid_groups(&root);
+            if composite && total_slots == 1 && label.is_none() {
+                // R72 composite reuse: a previous svg_grid product fed as the only
+                // input is reused wholesale — its top-level cell groups become the
+                // output cells, with no new svg_grid-{cell,panel,labels} layer and
+                // no id renames; only the duplicate white background is dropped.
+                let reused = groups::without_background(std::mem::take(&mut root.children));
+                output.children.extend(reused);
+                continue;
             }
-            continue;
-        };
-        geom::strip_panel_boxes(&mut root);
-        let target_panel = geom::scale_panel_to_cell(panel, canvas, cell)?;
-        transform::transform_svg(&mut root, panel, target_panel, index, &mut passthroughs)?;
-        // W9 is checked on the input's own subtree, before the ids are namespaced,
-        // so the message names the id exactly as the source file spells it.
-        dangling.extend(warnings::dangling_references(&root, index));
-        ns::namespace_ids(&mut root, &format!("svg-grid-cell{index}-"));
-
-        root.name = "g".to_string();
-        root.set_attr("data-svg-grid-cell", index.to_string());
-        root.remove_attr("width");
-        root.remove_attr("height");
-        root.remove_attr("viewBox");
-        root.remove_attr("xmlns");
-        if let Some(labels) = &spec.labels {
-            if let Some(label) = labels::build(index, cell, spec.width, labels) {
-                root.children.push(dom::Node::Element(label));
+            ns::namespace_ids(&mut root, &format!("svg-grid-cell{index}-"));
+            root.name = "g".to_string();
+            root.set_attr("data-svg-grid-cell", index.to_string());
+            root.remove_attr("width");
+            root.remove_attr("height");
+            root.remove_attr("viewBox");
+            root.remove_attr("xmlns");
+            // Every real input panel gets a new `svg_grid-panelN` wrapper in the
+            // new grid; a composite input keeps its existing inner svg_grid
+            // wrappers unchanged apart from the namespace_ids prefix (so their
+            // ids are unique and no inner wrapper is duplicated/re-created). The
+            // composite's own product background is skipped like the top-level
+            // reuse case.
+            panel_ordinal += 1;
+            if composite {
+                let kept = groups::without_background(std::mem::take(&mut root.children));
+                root.children = kept;
             }
+            panel_group = Some(groups::svg_grid_element(
+                &format!("svg_grid-panel{panel_ordinal}"),
+                vec![dom::Node::Element(root)],
+            ));
         }
-        output.children.push(dom::Node::Element(root));
+        let mut labels_group = None;
+        if let Some(label) = label {
+            labels_ordinal += 1;
+            labels_group = Some(groups::svg_grid_element(
+                &format!("svg_grid-labels{labels_ordinal}"),
+                vec![dom::Node::Element(label)],
+            ));
+        }
+        let mut children = Vec::new();
+        if let Some(panel) = panel_group {
+            children.push(dom::Node::Element(panel));
+        }
+        if let Some(labels) = labels_group {
+            children.push(dom::Node::Element(labels));
+        }
+        output
+            .children
+            .push(dom::Node::Element(groups::svg_grid_element(
+                &format!("svg_grid-cell{}", index + 1),
+                children,
+            )));
     }
 
     // W7: attributes kept verbatim (malformed `<path d>`, non-finite numbers).

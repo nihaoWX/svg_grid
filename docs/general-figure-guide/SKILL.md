@@ -79,11 +79,11 @@ metadata: {"version": "1.2", "skill-author": "BioAgentForge"}
 - **`.svgz`（成品）**：gzip 压缩的 SVG——成品图的矢量原件。比未压缩 SVG 小得多，且 `svg_grid` 能直接把它当输入读
   （按扩展名 gzip 解压）。需要交一份**未压缩** `.svg` 给外部工具或投稿系统时，把组图命令里的 `--output-svgz`
   换成 `--output` 重跑即可——组图是确定性的，原件随时可重建。
-- **`.svg`（散图）**：供**组图与再排版**——矢量可任意缩放（R71 起 `svg_grid` 组图时文字按几何平均随格缩放），png 做不到
+- **`.svg`（散图）**：供**组图与再排版**——矢量可任意缩放（R71 起 `svg_grid` 组图时 panel 级文字按几何平均随格缩放；定义体文本跟宿主 `body_policy`，`position`/`none` 原样），png 做不到
   （放大会糊、缩了字会小到不可读）；`svg_grid convert` 直接吃 `.svg`。
 - 两者**同名同目录**：成品如 `Figure/main/Figure 3.svgz` + `Figure 3.png`；散图如 `<step>/figure_panels/xxx.svg` + `xxx.png`。
 
-**按它将要占的格子出图**（`s≈1` 最保真；R71 起等比放缩时 `font-size`/`textLength` 也随面板缩放，像图片放缩一样，但点径/`stroke-width` 在 `position` 下仍不缩放）：`figsize` 与所有 pt 尺寸一起乘
+**按它将要占的格子出图**（`s≈1` 最保真；R71 起等比放缩时 `font-size`/`textLength` 也随面板缩放，`pt`/`pc`/`cm`/`mm`/`in` 数值×因子后缀保留、`em`/`%` 原样，像图片放缩一样，但点径/`stroke-width` 在 `position` 下仍不缩放）：`figsize` 与所有 pt 尺寸一起乘
 `k = 目标格 px ÷ 面板画布 px`；同一行的面板先画成**同一画布尺寸**。推导与逐面板归一化的做法见
 `references/02a_svg_grid_assembly.md` 的「让面板落在它将要占据的尺度上」。
 

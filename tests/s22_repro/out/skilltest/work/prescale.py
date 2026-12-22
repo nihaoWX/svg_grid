@@ -3,12 +3,14 @@
 
 Why this exists
 ---------------
-`svg_grid plot-grid` never rescales `font-size` (protocol rule), and for
-matplotlib panels the font sizes live in a CSS `style="..."` attribute, which
-the composer does not rewrite at all (the converter warns about this).  The
-documented remedies are (a) re-plot the panel at the target cell size or
-(b) `--normalize-input-max-side`; neither can touch style-based font sizes.
-So we bake the scaling into the panel before composing:
+Pre-R71, `svg_grid plot-grid` never rescaled `font-size` (protocol rule), and
+matplotlib `style="font-size: …"` was not rewritten at all.  Since R71 the
+composer rescales both attribute and style `font-size`/`textLength` with the
+panel (geometric mean under `xy`/`position`, axis factor under `x`/`y`, absolute
+units keeping their suffix, relative `em`/`%` verbatim).  This old script is a
+historical artifact kept for reference; the documented remedies remain
+(a) re-plot at target cell size or (b) `--normalize-input-max-side`.  It baked
+the scaling into the panel before composing:
 
   * `font-size`            x k_font   (typography; k_font may exceed the pure
                                        geometric scale s to keep paper pt >= 5)

@@ -108,6 +108,11 @@ pub(crate) fn path_panel(name: &str, width: u32, height: u32, body: &str) -> Pat
 }
 
 /// The value of the first `attr="..."` in `svg`.
+/// The value of an attribute on an element, preferring a match on the given tag
+/// (R72: indentation moved the first `id="..."` match earlier, so `attr_value(&svg,
+/// "d")` without a tag can now hit e.g. `<g id="svg_grid-cell1">`). The two-argument
+/// form matches any element by attribute name; the tag form returns the value from
+/// the first `<tag ...>`.
 pub(crate) fn attr_value(svg: &str, attr: &str) -> String {
     let needle = format!("{attr}=\"");
     let start = svg
@@ -115,6 +120,25 @@ pub(crate) fn attr_value(svg: &str, attr: &str) -> String {
         .unwrap_or_else(|| panic!("no {attr} attribute in output: {svg}"))
         + needle.len();
     let rest = &svg[start..];
+    let end = rest.find('"').expect("unterminated attribute");
+    rest[..end].to_string()
+}
+
+/// The value of `attr` on the first `<tag ...>` in `svg`.
+pub(crate) fn tag_attr_value(svg: &str, tag: &str, attr: &str) -> String {
+    let open = format!("<{tag} ");
+    let start = svg
+        .find(&open)
+        .unwrap_or_else(|| panic!("no <{tag}> in output: {svg}"))
+        + open.len();
+    let tag_end = svg[start..].find('>').expect("unterminated tag") + start;
+    let element = &svg[start..tag_end];
+    let needle = format!("{attr}=\"");
+    let attr_start = element
+        .find(&needle)
+        .unwrap_or_else(|| panic!("no {attr} on <{tag}>: {element}"))
+        + needle.len();
+    let rest = &element[attr_start..];
     let end = rest.find('"').expect("unterminated attribute");
     rest[..end].to_string()
 }

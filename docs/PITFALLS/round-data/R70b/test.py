@@ -210,20 +210,20 @@ def read(rel):
 
 def family_d():
     r19 = read("docs/PITFALLS/round-data/R19/test.py")
-    check(re.search(r"^BASELINE = 869\b", r19, re.M) is not None
-          and '"unittests src/lib.rs": 524' in r19
+    check(re.search(r"^BASELINE = 883\b", r19, re.M) is not None
+          and '"unittests src/lib.rs": 533' in r19
           and '"unittests src/main.rs": 79' in r19
-          and '"tests/selftest/main.rs": 266' in r19
+          and '"tests/selftest/main.rs": 271' in r19
           and "R70b 加 2 条" in r19 and "+ 4 条 layout" in r19
           and "R71 加 13 条" in r19,
-          "D1 R19 snapshot is 869 = 524 + 79 + 266 with +4 layout correction and R71 +13")
+          "D1 R19 snapshot is 883 = 533 + 79 + 271 with R71 +13 and R72 +14")
     r57 = read("docs/PITFALLS/round-data/R57/test.py")
     r64b = read("docs/PITFALLS/round-data/R64b/test.py")
     r67 = read("docs/PITFALLS/round-data/R67/test.py")
-    check("869 = 524 + 79 + 266" in r57 and "== baseline == 869" in r57
-          and '"unittests src/lib.rs": 524' in r64b
-          and "PASS  869 `#[test]`" in r67,
-          "D2 R57/R64b/R67 count snapshots updated to 869/524/79")
+    check("883 = 533 + 79 + 271" in r57 and "== baseline == 883" in r57
+          and '"unittests src/lib.rs": 533' in r64b
+          and "PASS  883 `#[test]`" in r67,
+          "D2 R57/R64b/R67 count snapshots updated to 883/533/79/271")
     layout = read("src/layout_tests.rs")
     r70_tests = [
         "percent_margins_scale_with_each_canvas_axis",

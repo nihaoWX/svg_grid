@@ -17,15 +17,16 @@
 //! resized panel's legend overflows its box. `circle r`, `stroke-width` and the
 //! other point lengths keep their old `position`/`none` behaviour.
 //!
-//! A length suffix is preserved verbatim. Only a bare number or a `px` suffix is
-//! multiplied: relative units (`em`, `%`, `ex`, …) are already relative to the
+//! A length suffix is preserved verbatim. Only absolute units (bare, `px`, `pt`,
+//! `pc`, `cm`, `mm`, `in`) are multiplied (R72; e.g. `12pt` → `24pt`), while
+//! relative units (`em`, `%`, `ex`, `rem`, …) are already relative to the
 //! parent/initial font size, so multiplying them would double-scale (they are left
 //! verbatim, and so are unparseable values — old lenient behaviour, never a new
 //! hard error). A non-finite number is left verbatim and reported as W7.
 
 use crate::dom::Element;
 use crate::geom::Rect;
-use crate::style::scale_font_length_report;
+use crate::style::{is_absolute_font_unit, scale_font_length_report};
 use crate::warnings::Passthroughs;
 
 use super::lengths::{note_non_finite, note_overflow, scaled_finite};
@@ -70,6 +71,35 @@ pub(super) fn rewrite_text_lengths(
     for attr in ["font-size", "textLength"] {
         rewrite_text_attr(element, attr, factor, index, passthroughs);
     }
+    rewrite_style_font_size(element, factor, index, passthroughs);
+}
+
+/// Scale an inherited `font-size` on a non-text element (typically `<g
+/// font-size="…">`, R72): the attribute and an inline `style="font-size: …"`.
+/// Child `<text>`/`<tspan>` without their own `font-size` inherit the scaled
+/// value, which is what keeps `scale(2)` of a `<g font-size="12">` label matching
+/// the panel (d1render diff 0). An element's own font-size on `<text>`/`<tspan>`
+/// is still handled by `rewrite_text_lengths`, so this helper is called only for
+/// other elements and never doubles it.
+pub(super) fn rewrite_inherited_font_size(
+    element: &mut Element,
+    policy: ScalePolicy,
+    source: Rect,
+    target: Rect,
+    index: usize,
+    passthroughs: &mut Passthroughs,
+) {
+    let factor = text_scale_factor(policy, source, target);
+    rewrite_text_attr(element, "font-size", factor, index, passthroughs);
+    rewrite_style_font_size(element, factor, index, passthroughs);
+}
+
+fn rewrite_style_font_size(
+    element: &mut Element,
+    factor: Option<f32>,
+    index: usize,
+    passthroughs: &mut Passthroughs,
+) {
     if let Some(factor) = factor {
         if let Some(style) = element.attr("style").map(str::to_string) {
             let (scaled, kept) = scale_font_length_report(&style, "font-size", factor);
@@ -109,11 +139,11 @@ fn split_length(value: &str) -> Option<(usize, f32)> {
     }
 }
 
-/// Only a unitless number or one with a `px` suffix is multiplied. Every other
-/// suffix is left alone: `em`/`%` are relative to the parent font size, and an
-/// unknown unit is safer verbatim than guessed at.
+/// Only an absolute unit is multiplied (bare, `px`, `pt`, `pc`, `cm`, `mm`, `in`;
+/// R72). Every other suffix is left alone: `em`/`%`/`rem` are relative to the
+/// parent font size, and an unknown unit is safer verbatim than guessed at.
 fn is_absolute_text_unit(suffix: &str) -> bool {
-    suffix.is_empty() || suffix == "px"
+    is_absolute_font_unit(suffix)
 }
 
 fn rewrite_text_attr(

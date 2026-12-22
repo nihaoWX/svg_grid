@@ -342,7 +342,8 @@ fn a_copy_points_at_the_copies_of_what_it_references() {
         "the `x` copy scales x only: {svg}"
     );
     assert!(
-        svg.contains(r#"<pattern id="svg-grid-cell0-p--svg-grid-x" patternUnits="userSpaceOnUse" x="0" y="0" width="20" height="20"><rect x="0" y="0" width="20" height="20" fill="url(#svg-grid-cell0-g--svg-grid-x)"/>"#),
+        svg.contains(r#"<pattern id="svg-grid-cell0-p--svg-grid-x" patternUnits="userSpaceOnUse" x="0" y="0" width="20" height="20">"#)
+            && svg.contains(r#"<rect x="0" y="0" width="20" height="20" fill="url(#svg-grid-cell0-g--svg-grid-x)"/>"#),
         "the `x` copy points at its own gradient copy: {svg}"
     );
     assert!(

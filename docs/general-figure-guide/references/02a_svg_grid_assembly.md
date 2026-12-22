@@ -2,12 +2,12 @@
 
 > **首选路线**——**所有组图默认走这里**，包括全 R、同会话的情形（面板先各自落成 `.svg`，再交给 `svg_grid` 组）。
 > **panel 从哪来见 `00_native_plots.md`**（原生出图优先）；本文件只负责把已有 `.svg` 拼成成品。
-> 只有本路线**走不通**时才回退 `02b_cowplot_assembly.md`，判据见下节。
+> 走不通才回退 `02b_cowplot_assembly.md`（判据下节）。
 > 协议/布局/依据见 `tools/svg_grid/ARCHITECTURE/tag-protocol.md` 与 `…/layout.md`。
 
 ## 为什么默认走这条
 
-面板**跨语言/跨步骤**（R svglite、matplotlib、渲染器位图）是常态，文件级是唯一通用解；成品**保留矢量**（`.svg` 主素材、`.png` 仅预览嵌入），有 cowplot 式"谁跟谁一组 + 各自占比"但不绑定语言。
+面板跨语言/跨步骤是常态，文件级是唯一通用解；成品保留矢量（`.svg` 主素材，`.png` 仅预览）。
 
 
 ## 什么时候才回退 `02b`（cowplot）
@@ -38,18 +38,18 @@
 
 有些工具把字转成轮廓（`.svg` 只剩 `<path>`，无 `<text>`）。R71 起**真 `<text>` 字号随格子按几何平均缩放**（`data-scale="position"`），**转曲字形是普通几何、会被两轴独立拉伸**；只有"非等比拉伸的图"才明显变形，不是 `svg_grid` 拉坏字，也不该靠改 `data-scale` 或手改字号去"修"。
 
-- **默认会提示**：`plot-grid` 检出 high 置信度转曲组时，非 `--verbose` 也在 stderr 打一行 W10；`--verbose` 给候选清单；`--traced-text=off` 只静默提示，**不改渲染/退出码/产物字节**。
+- **默认会提示**：`plot-grid` 检出 high 置信度转曲组时，非 `--verbose` 也在 stderr 打一行 W10；`--verbose` 给候选清单；`--traced-text=off` 只静默提示，不改渲染/退出码/产物。
 - **诊断**：`svg_grid convert --input panel.svg --check --report-traced` 打逐候选报告（干跑，不写产物）。
 - **处置**：① 不拉伸→不用管；② 需拉伸→**重新出图、避免转曲**：matplotlib `rcParams["svg.fonttype"]="none"`（默认，别改 `"path"`）；R 用 `svglite`；其他工具导出时关闭 "convert text to outlines/paths"。实在不能重出才手改 SVG（轮廓换回 `<text>`）。
-- **检测器偏保守**：宁可漏报也不误报；极宽环形标签（bbox 高/宽 <0.28）和白色填充散点标记会被排除，需人看原图判断。
+- **检测器偏保守**：宁可漏报也不误报；极宽环形标签（bbox 高/宽 <0.28）和白色填充散点标记会被排除。
 
-**组图期不需要 `--height` 与 `--rel-*`**：
+**组图期不需 `--height`/`--rel-*`**：
 
-- 省略 `--height` → 画布高由"各行自然高 + gap + 上下 margin"推出（unchanged：margin 是画布高的百分比，`H = (Σ行自然高 + gap·(行数−1)) / (1 − top% − bottom%)`；带字母自动带时 `top` 取 `max(1.2%·H, 字母带)` 联立求解），**该值就是输出画布的宽高**（`viewBox` 与 PNG 像素，输入什么就输出什么）；
-- 省略 `--rel-widths` → 列宽按**各面板 canvas 纵横比**分配 ⇒ 每格宽高比 = 面板宽高比 ⇒ **零变形**；
+- 省略 `--height` → 画布高由"各行自然高 + gap + 上下 margin"推出（margin 是画布高百分比，`H = (Σ行自然高 + gap·(行数−1))/(1−top%−bottom%)`；带字母带时 `top=max(1.2%·H, 字母带)` 联立），**该值就是输出画布宽高**（`viewBox` 与 PNG 像素）；
+- 省略 `--rel-widths` → 列宽按各面板 canvas 纵横比分配 ⇒ 零变形；
 - 省略 `--rel-heights` → 各行按自然高。
 
-`--rel-*` 只在想**偏离自然尺寸**时给，语义是"**乘在自然尺寸上的倍数**"（`1,1,2` ≡ `3.2,3.2,6.4`，只算比值）。
+`--rel-*` 仅在偏离自然尺寸时给，语义是乘在自然尺寸上的倍数（只算比值）。
 
 ## 硬规则
 
@@ -59,7 +59,7 @@
 | 尺寸 | `--width`/`--height` 就是输出画布（SVG 与 PNG 同一尺寸）。**只给 `--width` 即可**；显式给 `--height` 时按"填满画布"布局（需自行保证与内容比例一致） |
 | 格子比例与变形 | `--rel-*` 只决定**格子之间的比例**，与最终画布宽高**互不冲突**——拼出来永远是一个填满的矩形，同层各块共享同一列宽/行高（块内部比例再极端也不影响这一点）。要留意的只是：面板被**两轴独立**缩放去填满格子，若某格的宽高比 ≠ 该面板画布的宽高比，**该面板内容会被非等比缩放**（圆点变椭圆、线宽一边粗一边细），工具会告警。默认（省略 `--rel-*`）格子按各面板纵横比分配 → 天然等比；显式给 `--rel-*` 就按你给的比例分配 |
 | height 与 rel 的关系 | **显式给 `--width/--height` 时完全正交**：画布你定，`rel_*` 只在矩形内重分配格子。**省略 `--height`（auto）时**，`--rel-heights` 还会**决定推出的画布高**（画布高 = Σ行高，行高 = 自然高 × 倍数）——此时它不只是内部比例 |
-| 缩放语义 | 重写坐标并缩放 `font-size`/`textLength`（`xy`/`position` 几何平均、`x`/`y` 轴因子、`none` 不动；`stroke-width` 仅 `xy` 缩放）→ 见下节 |
+| 缩放语义 | 重写坐标并缩放 `font-size`/`textLength`（`xy`/`position` 几何平均、`x`/`y` 轴因子、`none` 不动；绝对单位含 `pt/pc/cm/mm/in`、相对单位原样；定义体文本跟宿主 `body_policy`；`stroke-width` 仅 `xy` 缩放）→ 见下节 |
 | 字母开关 | **不传 `--labels` = 不加字母**；**裸传 `--labels` = 自动编号 A/B/C…**；但自动编号**每次调用都从 A 重新开始**，所以逐行组图时**必须逐行显式给该行的字母**（`--labels A,B` / `--labels C,D,E` / `--labels F`）；`--labels none` 关闭 |
 | 字母字体 | 默认 **`Arial`** + 粗体；族名可换成任意族或 **CSS 列表（回退链）**。字体**只**从字体库读（`$HOME/svg_grid/fontlib`）、不读系统字体 ⇒ 缺族（`--labels` 用的族）在**所有输出格式**都 rc=3、不写产物、不静默回退；`--plan` 不读字体。细则（serif 写法、`--list-fonts`/`--font-dir`、`fontlib/setup.sh`）见 `01_canvas_layout.md` §2 |
 | 字母空间 | 用 `--labels` 且**未显式给 `--plot-margin`**（裸 `--plot-margin` 也算未显式给）时，会自动留出字母带（`top` 与默认 1.2% 取 `max` 联立）；显式给了 margin 就尊重它；太小则字母**内移到画布内**（W5 说明，`--verbose` 下）|
@@ -70,9 +70,7 @@
 | 位图 | 位图面板（渲染器出图、`imshow` 热图、colorbar 渐变）以内嵌 `<image>` 进入成品，属正常 |
 | dpi | `--png-dpi`（默认 600）**只写 PNG 的 pHYs 元数据**，不改像素数 |
 
-**交付前必须成立的 5 件事**（可直接断言）：① 每格 `sx=sy≈1`（`--plan` 读出；不为 1 须说明原因）；② 每格**宽高比 == 面板画布宽高比**（防变形）；③ 转换产物**不再有**
-`<path>` / `<use>` / `<g transform>`；④ 外层拼装**给了 `--plot-margin 0`**；⑤ **一行内的面板等宽等高**。
-（字母样式/位置/墨宽、配色、落盘命名与图注见 `01`/`03`/`04`；判据见 `05` 与 dpi 行。）
+**交付前必须成立的 5 件事**：① 每格 `sx=sy≈1`（`--plan` 读出）；② 每格宽高比==面板画布宽高比；③ 转换产物不含 `<path>`/`<use>`/`<g transform>`；④ 外层拼装 `--plot-margin 0`；⑤ **一行内的面板等宽等高**。（字母/配色/命名/图注见 `01`/`03`/`04`；判据见 `05`。）
 
 ## 位图 panel
 
@@ -88,13 +86,13 @@
 要点：
 
 - **`viewBox` 用将要占据的格子尺寸**（非 PNG 原生像素）→ 组图 `s=1`，不需 `--normalize-input-max-side`、不告警。用原生尺寸而格子更小→W1。
-- **必须写 `preserveAspectRatio="none"`**：SVG 默认 `xMidYMid meet` 留白居中，与主库按 `x/y/width/height` 拉伸相反（转换器对自己产出的 `<image>` 自动补，手写包装自己写）。
-- **清晰度 = 原生像素→格子像素倍率**：> 1 放大糊；让格子不小于原生像素或回渲染端重出。
+- **必须写 `preserveAspectRatio="none"`**：SVG 默认 `xMidYMid meet` 留白居中，与主库按 `x/y/width/height` 拉伸相反。
+- **清晰度 = 原生像素→格子像素倍率**：>1 放大糊；让格子≥原生像素或回渲染端重出。
 - **矢量 panel 按目标尺寸出图**：matplotlib SVG `viewBox` 单位是 **pt**（`figsize×72`），按设计尺寸出的画布比 600 dpi 格子小 `600/72≈8.33` 倍——直接放 `s≈8.3`。
 
 ## 让面板落在它将要占据的尺度上（关键）
 
-R71 起**文字随面板缩放**：`font-size`/`textLength` 按几何平均 `sqrt(sx*sy)`（`xy`/`position`）或轴因子（`x`/`y`）缩放，等比缩放时文字相对大小**与设计一致**（像同一张图片放缩）；`em`/`%` 等相对单位原样不乘。非等比拉伸时单一字号只能近似（W2），点径与 `stroke-width` 在 `position`/`none` 下仍不缩放——`s ≈ 1` 仍最保真。
+R71 起**文字随面板缩放**：panel 级 `font-size`/`textLength` 按几何平均 `sqrt(sx*sy)`（`xy`/`position`）或轴因子（`x`/`y`）缩放，等比缩放时文字相对大小**与设计一致**（像同一张图片放缩）；`em`/`%`/`rem` 等相对单位与 style 里的前导注释原样保留（注释不挡住 `font-size` 重写），`pt`/`pc`/`cm`/`mm`/`in` 数值×因子后缀保留；定义体（mask/clipPath/pattern/marker）内文本跟随宿主 `body_policy`（`xy`/`x`/`y` 缩、`position`/`none` 原样）；继承的 `<g font-size>` 也缩放一次。非等比拉伸时单一字号只能近似（W2），点径与 `stroke-width` 在 `position`/`none` 下仍不缩放——`s ≈ 1` 仍最保真。
 
 **正规做法：不再手算格宽 —— 让工具算（`--plan`，只读、不出图）。**
 
@@ -117,11 +115,11 @@ svg_grid plot-grid --input tagged/E.svg --output tagged/E.cell.svg --width 2456.
 
 **替代做法**（面板未出图或想一次定死）：**出图端**按目标尺寸画——`figsize` 与所有 pt 尺寸（字号、线宽、标记、刻度）同乘 `k = 目标格子宽÷画布宽`。注意 matplotlib 部分 rcParam 是**字号倍数**（`legend.handlelength/borderpad/labelspacing`），随 `font.size` 缩放，**不能**再乘。**要求全图纸面字号一致首选这条**（`figsize(in)=格px/600` + 统一 base 字号）；逐格归一化只适合"各路面板本就按同一 scale 出图"。R71 后这不是必须的（等比放缩文字会跟着放大），只是 `s=1` 时点径/线宽/相对单位也全无残余。
 
-**出图端别把字号放大到超过几何缩放比例 `s`**：matplotlib 轴外元素（标题、y 轴标签、图例）出图时按点烘死，放大超过 `s` 会被裁或压到刻度上；`k = s` 是出图端唯一可证安全档位。
+**出图端别把字号放大超过 `s`**：matplotlib 轴外元素（标题、y 轴标签、图例）出图时按点烘死，放大超过 `s` 会被裁或压到刻度上；`k = s` 是出图端唯一可证安全档位。
 
 **核对 `s` 的方法**：用**带 `data-scale` 标签**的元素坐标反解（`sx=(out.x−格原点)/(in.x−画布原点)`，原点从同一元素在输入/输出的平移反推）；**不要**用 `data-panel-box`（产物不含面板盒）。
 
-**断言面板数**用 `data-scale="xy"` 或内层 `data-svg-grid-cell` 的格子数；产物不含 `data-panel-box`。
+**断言面板数**用 `data-scale="xy"` 或内层 `data-svg-grid-cell` 的格子数；产物不含 `data-panel-box`。产物按 `svg_grid-cellN` → `svg_grid-panelN`/`svg_grid-labelsN` 分组（N 从 1 起；空垫片占 cell 号、无 panel 号；空 label 不占号），缩进两空格、每个组 `<g>` 独立成行；输入若已是 `svg_grid` 产物（`svg_grid-` 前缀 id）则复用既有分组不再重复包内层（混装时只加新外层 panel 并由命名空间去重）。
 
 ## 嵌套拼装
 
@@ -137,17 +135,17 @@ svg_grid plot-grid --input tagged/E.svg --output tagged/E.cell.svg --width 2456.
 
 ## 跑完必须读 stderr（加 `--verbose`）
 
-`plot-grid` 把"看着成功其实悄悄错"的情形打成 stderr 告警；默认成功路径只打 **W7（值被原文保留）与 W10（输入含文字转曲）**，其余告警要 `--verbose`。**W1–W7/W9/W10 非致命**（退出码与产物字节不变）；**W3/W8 是硬错误**（rc=2 / rc=3、不写产物）。每条告警自带修法，清单见 `ARCHITECTURE/warnings.md`。**跑完加 `--verbose` 再看 stderr**，别只看产物在不在。
+`plot-grid` 把"看着成功其实悄悄错"的情形打成 stderr 告警；默认成功路径只打 **W7 与 W10**，其余要 `--verbose`。**W1–W7/W9/W10 非致命**（退出码与产物不变）；**W3/W8 是硬错误**（rc=2/3、不写产物）。每条告警自带修法，清单见 `ARCHITECTURE/warnings.md`。**跑完加 `--verbose` 看 stderr**。
 
-- **量 `s` 时分清两层**："层内格级 `s`"（应为 1）是两回事（与"原始面板→成品总缩放"=归一化倍数不同），别把后者当出错。
+- **量 `s` 时区分层**：层内格级 `s` 应为 1，与原始面板→成品总缩放（归一化倍数）不是一回事。
 - 转换器另会报一条**看着吓人、实际多无害**的告警（`<style>` CSS 块不被解析）：matplotlib 的 `<style>` 通常只声明 `stroke-linejoin`/`stroke-linecap` 等装饰属性、无东西需重算。**判断**：块内出现长度 / `font-size` 才真没被缩放。
 
-## 出图端与调用方仍须自己做的四件事（工具管不了）
+## 出图端/调用方仍须自己做的四件事（工具管不了）
 
 **其余"出图端坑"都已进工具**（mathtext/`<tspan>`、祖先 `<g transform>`、`textLength`、零面积描边路径、字形孔、`clipPath`、非等比 `<image>`），遇事由 stderr 出声（`--verbose`）。归调用方四件：
 
-1. **`Path.to_polygons()` 默认丢开放子轮廓**：matplotlib 默认 `closed_only=True`，无 `Z` 或末点≠首点的子轮廓**整批静默丢掉** ⇒ 传 `closed_only=False`，开放轮廓按"仅描边"处理（`<line>`/`<polyline>` + 显式 `stroke-width`），不要当零面积多边形。
-2. **`pdftocairo -svg` 的 `-x/-y/-W/-H` 静默失效**（poppler 行为，产物永远整页 viewBox）⇒ 必须事后按 `viewBox` / `<g transform>` 裁。
+1. **`Path.to_polygons()` 默认丢开放子轮廓**：matplotlib `closed_only=True` 会整批静默丢掉无 `Z`/末点≠首点子轮廓 ⇒ 传 `closed_only=False`，按仅描边处理（`<line>`/`<polyline>`+显式 `stroke-width`）。
+2. **`pdftocairo -svg` 的 `-x/-y/-W/-H` 静默失效**（永远整页 viewBox）⇒ 事后按 `viewBox`/`<g transform>` 裁。
 3. **幂等核对看 PNG、不看 svgz**：matplotlib 往 SVG 写 `<dc:date>`（派生 clip-path id）⇒ 同一输入重跑 `.svgz` **字节会变**；判据是"PNG 逐字节/像素一致"。
 4. **CJK 面板静默缺字**：matplotlib `font_manager` **默认不索引 `.ttc` 集合**，本机 CJK 字体只有 `.ttc` ⇒ `font.serif="Noto Serif CJK SC"` **匹配不上**、静默回落无 CJK 的 `DejaVu Serif`（PNG/SVG 照出、退出码 0，stderr 冒 `UserWarning: Glyph NNNNN missing from font(s)`）。① 出图脚本开头 `fontManager.addfont("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc")`，用**注册后 face 名**（实测 `Noto Serif CJK JP`，不是 `SC`）；② **字形覆盖逐符号查**：CJK 字体不含 `⋔ ⊣ ⊸ ⊥ ⊤` 等数学/转向符号，matplotlib 只对整段文本选一个 family、**不逐字回退** ⇒ 缺哪个静默丢哪个（实测 `⊣` 整字消失，改 `—|`）；③ 交付前把 `Glyph ... missing` **一律当失败**（死白带只查"有没有墨"，查不出缺字）；别跟其它 warning 一起 `grep -v`。
 

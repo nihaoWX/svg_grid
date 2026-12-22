@@ -11,7 +11,7 @@ use super::filters;
 use super::links::IdIndex;
 use super::patterns::{pattern_body_is_verbatim, PatternIndex};
 use super::primitives::rewrite_marker_box;
-use super::text::rewrite_text_lengths;
+use super::text::{rewrite_inherited_font_size, rewrite_text_lengths};
 use super::units::{marker_units_are_user_space, units_of, Units};
 use super::ScalePolicy;
 use crate::dom::{Element, Node};
@@ -85,8 +85,9 @@ pub(crate) fn transform_svg(
 /// `body` is true for every element whose numbers live in a **definition body**
 /// (a pattern/mask/clipPath/marker body rather than panel geometry). Since R71
 /// `<text>`/`<tspan>` `font-size`/`textLength` scale on panel text too, under the
-/// element's resolved policy; the flag still selects how a `<pattern>`/`<marker>`
-/// body is entered (`body_policy`, round-data/R58).
+/// element's resolved policy; for definition bodies the text scaling follows the
+/// same `body_policy` gate as the geometry (R72: `position`/`none` hosts keep the
+/// body verbatim; `xy`/`x`/`y` scale it).
 ///
 /// `in_defs` is true for anything written inside a `<defs>` block. Together with
 /// `body` it marks a **reference scope**: content that is not drawn where it is
@@ -139,21 +140,42 @@ pub(super) fn transform_element(
 
     rewrite_primitive(element, policy, context, passthroughs)?;
 
-    // R71: `<text>`/`<tspan>` `font-size` and `textLength` scale with the panel
-    // (`super::text`): a uniform cell keeps a resized figure looking like the same
-    // picture, while `position` (every converted `<text>`) must scale too or the
-    // legend overflows its box. Both the attribute and an inline
-    // `style="font-size: 12px"` are rewritten; `position`/`none` bodies
-    // (a pattern body via `body_policy`) still resolve to `None` and stay verbatim.
-    if matches!(element.name.as_str(), "text" | "tspan") {
-        rewrite_text_lengths(
-            element,
-            policy,
-            context.source,
-            context.target,
-            context.index,
-            passthroughs,
-        );
+    // R71/R72: `<text>`/`<tspan>` `font-size` and `textLength` scale with the panel
+    // (`super::text`) under every policy that rescales geometry (`xy`/`position`
+    // geometric mean, `x`/`y` axis factor, `none` none). A **definition body**
+    // (mask/clipPath/pattern/marker body) follows the same `body_policy` gate as
+    // its geometry: `xy`/`x`/`y` scale it (`Scale`/`ScaleX`/`ScaleY`) while a
+    // `position`/`none` host leaves the body verbatim (R58; R72 fixes the R71
+    // overshoot where `mask`/`clipPath` bodies were still doubled under
+    // `position`). Both the attribute and an inline `style="font-size: 12px"` are
+    // rewritten.
+    let text_policy = if body {
+        body_policy(policy)
+    } else {
+        Some(policy)
+    };
+    if let Some(text_policy) = text_policy {
+        if matches!(element.name.as_str(), "text" | "tspan") {
+            rewrite_text_lengths(
+                element,
+                text_policy,
+                context.source,
+                context.target,
+                context.index,
+                passthroughs,
+            );
+        } else {
+            // An inherited `font-size` on e.g. `<g font-size="12">` scales with the
+            // panel too (R72); plain non-text elements without one are a no-op.
+            rewrite_inherited_font_size(
+                element,
+                text_policy,
+                context.source,
+                context.target,
+                context.index,
+                passthroughs,
+            );
+        }
     }
 
     // A `<pattern>` body is **tile local** in both renderers: the tile box

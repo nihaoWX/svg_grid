@@ -177,11 +177,15 @@ mismatch.
 8. **Panel A needs a `k = 600/72` rescale to be "drawn at cell size".** A panel
    re-emitted at its design point size has a `viewBox` in points
    (`figsize × 72`), so its canvas is `600/72` times smaller than the cell in
-   pixels; drawn that way, `s = 8.33` and the (never-rescaled) text would land at
-   ~1 pt on paper.
-9. **matplotlib `<text>` carries `style="font-size: …px"`,** and the composer
-   reads lengths out of `style` (for `stroke-width`), but `font-size` is never
-   rescaled — so a matplotlib panel is only text-correct when `s ≈ 1`.
+   pixels; drawn that way, `s = 8.33` — since R71 `font-size`/`textLength` do
+   scale with the panel (`xy`/`position` use the geometric mean), but drawing
+   at cell size still keeps `s ≈ 1` and every point/relative-unit residual at
+   zero.
+9. **matplotlib `<text>` carries `style="font-size: …px"`,** and since R71 the
+   composer rescales `font-size` in `style` too (geometric mean `sqrt(sx*sy)`
+   under `xy`/`position`, `sx`/`sy` under `x`/`y`, absolute units keep their
+   suffix, relative `em`/`%` stay verbatim) — `s ≈ 1` is still the most faithful
+   setting because point radii and other non-text lengths do not all scale.
 10. **`pcolormesh` needs `invert_yaxis()`** to match `imshow`'s `origin='upper'`
     row order (`CYP1B1` on top); otherwise the heatmap is vertically mirrored.
 

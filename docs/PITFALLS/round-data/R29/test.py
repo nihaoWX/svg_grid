@@ -89,10 +89,15 @@ def cell_origins(inputs, extra, tmp):
     if proc.returncode != 0:
         raise RuntimeError(f"plot failed rc={proc.returncode}: {proc.stderr[:500]}")
     text = out.read_text()
+    # R72: the cell wrapper `<g id="svg_grid-cellN">` and indentation sit
+    # between `data-svg-grid-cell` and the scaled circle; skip any intervening
+    # opening `<g>` tags (e.g. the `svg_grid-panelN` wrapper) so the origin
+    # assertion stays semantic.
     found = re.findall(
-        r'data-svg-grid-cell="(\d+)">\s*<g data-scale="position"><circle '
-        r'cx="([0-9.eE+-]+)" cy="([0-9.eE+-]+)"',
+        r'data-svg-grid-cell="(\d+)"[^>]*>(?:(?!data-svg-grid-cell).)*?'
+        r'<g data-scale="position">\s*<circle\s+cx="([0-9.eE+-]+)"\s+cy="([0-9.eE+-]+)"',
         text,
+        re.S,
     )
     # The plan gives the per-cell size; use it to reverse the 100×80 scale.
     _, cells = plan(inputs, extra)

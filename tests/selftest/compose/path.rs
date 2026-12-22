@@ -113,8 +113,8 @@ fn path_rewrite_matches_polyline_coordinates() {
     assert!(path_result.status.success());
     let path_svg = fs::read_to_string(&path_out).unwrap();
 
-    let polyline_points = numbers(&attr_value(&pol_svg, "points"));
-    let path_points = numbers(&attr_value(&path_svg, "d"));
+    let polyline_points = numbers(&tag_attr_value(&pol_svg, "polyline", "points"));
+    let path_points = numbers(&tag_attr_value(&path_svg, "path", "d"));
     assert_eq!(
         polyline_points, path_points,
         "polyline {pol_svg}\npath {path_svg}"
@@ -152,7 +152,7 @@ fn arc_is_kept_for_a_uniform_scale_and_flattened_for_a_rotated_non_uniform_scale
     );
     assert!(kept.status.success());
     let kept_svg = fs::read_to_string(&kept_out).unwrap();
-    let kept_d = attr_value(&kept_svg, "d");
+    let kept_d = tag_attr_value(&kept_svg, "path", "d");
     assert!(
         kept_d.contains("A 20 25 0 0 1 100 50"),
         "a rotation-0 arc must stay an `A` with per-axis radii: {kept_d}"
@@ -182,7 +182,7 @@ fn arc_is_kept_for_a_uniform_scale_and_flattened_for_a_rotated_non_uniform_scale
     );
     assert!(flattened.status.success());
     let flattened_svg = fs::read_to_string(&flattened_out).unwrap();
-    let flattened_d = attr_value(&flattened_svg, "d");
+    let flattened_d = tag_attr_value(&flattened_svg, "path", "d");
     assert!(
         !flattened_d.contains('A') && !flattened_d.contains('a'),
         "a rotated arc under a non-uniform scale must be flattened: {flattened_d}"
@@ -224,7 +224,10 @@ fn relative_and_implicit_path_commands_are_moved() {
     );
     assert!(rel.status.success());
     let rel_svg = fs::read_to_string(&rel_out).unwrap();
-    assert_eq!(attr_value(&rel_svg, "d"), "m 2 4 l 6 8 h 10 v 12");
+    assert_eq!(
+        tag_attr_value(&rel_svg, "path", "d"),
+        "m 2 4 l 6 8 h 10 v 12"
+    );
 
     // Absolute `M` with implicit (absolute) linetos.
     let implicit = path_panel(
@@ -249,7 +252,7 @@ fn relative_and_implicit_path_commands_are_moved() {
     );
     assert!(imp.status.success());
     let imp_svg = fs::read_to_string(&imp_out).unwrap();
-    assert_eq!(attr_value(&imp_svg, "d"), "M 0 0 L 2 2 L 4 4");
+    assert_eq!(tag_attr_value(&imp_svg, "path", "d"), "M 0 0 L 2 2 L 4 4");
 
     for file in [relative, implicit, rel_out, imp_out] {
         let _ = fs::remove_file(file);
@@ -323,7 +326,10 @@ fn normalize_scales_path_coordinates() {
     );
     assert!(result.status.success());
     let svg = fs::read_to_string(&out).unwrap();
-    assert_eq!(attr_value(&svg, "d"), "M 20 20 L 180 20 L 180 140");
+    assert_eq!(
+        tag_attr_value(&svg, "path", "d"),
+        "M 20 20 L 180 20 L 180 140"
+    );
 
     for file in [input, out] {
         let _ = fs::remove_file(file);

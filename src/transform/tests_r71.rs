@@ -1,9 +1,10 @@
-//! R71: `<text>`/`<tspan>` `font-size` and `textLength` scale with the panel.
+//! R71/R72: `<text>`/`<tspan>` `font-size` and `textLength` scale with the panel.
 //!
-//! The new contract (`ARCHITECTURE/tag-protocol.md`): a resize must look like the
+//! The contract (`ARCHITECTURE/tag-protocol.md`): a resize must look like the
 //! same picture. `xy` and `position` use the geometric mean `sqrt(sx*sy)`, `x`
 //! uses `sx`, `y` uses `sy`, `none` translates only. `circle r`, `stroke-width`
 //! and other point lengths keep their old `position`/`none` behaviour.
+//! R72 review P2/P3 tests live in the sibling `tests_r72.rs`.
 //!
 //! Measured with `d1render` at s=2 (source 100x80 -> 200x160, `font-size="12"`):
 //! before x=519 md=255 ink 87 vs oracle 327; after (24) xor 0. Relative units
@@ -239,14 +240,37 @@ fn unparseable_text_lengths_are_left_verbatim_without_a_hard_error() {
         ),
         DOUBLED,
     );
+    // R72: `pt` is an absolute CSS length and scales with the panel (12pt→24pt);
+    // relative units (`em`) stay verbatim.
     assert_eq!(
         attr(&unknown_unit, "text", "font-size"),
-        Some("12pt".into())
+        Some("24pt".into())
     );
     assert_eq!(
         attr(&unknown_unit, "text", "textLength"),
         Some("5em".into())
     );
+    for unit in ["pt", "pc", "cm", "mm", "in"] {
+        let body =
+            format!(r##"<text x="10" y="40" font-size="12{unit}" font-family="Arial">A</text>"##);
+        let out = run_in(&doc(&body), DOUBLED);
+        assert_eq!(
+            attr(&out, "text", "font-size"),
+            Some(format!("24{unit}")),
+            "{unit}"
+        );
+    }
+    for relative in ["rem", "%", "em", "ex"] {
+        let body = format!(
+            r##"<text x="10" y="40" font-size="12{relative}" font-family="Arial">A</text>"##
+        );
+        let out = run_in(&doc(&body), DOUBLED);
+        assert_eq!(
+            attr(&out, "text", "font-size"),
+            Some(format!("12{relative}")),
+            "{relative}"
+        );
+    }
 }
 
 #[test]

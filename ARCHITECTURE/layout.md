@@ -77,8 +77,11 @@
 
 ## 4. 文字随面板缩放（R71）与为什么面板仍宜按"目标格子尺寸"出图
 
-**R71 新契约**：`<text>`/`<tspan>` 的 `font-size`（属性与 style）和 `textLength` 随面板一起缩放——
-`xy`/`position` 取几何平均 `sqrt(sx*sy)`、`x` 取 `sx`、`y` 取 `sy`、`none` 不缩放（见 `tag-protocol.md` §1）。
+**R71 新契约（R72 修正定义体边界）**：panel 级 `<text>`/`<tspan>` 的 `font-size`（属性与 style）和 `textLength` 随面板一起缩放——
+`xy`/`position` 取几何平均 `sqrt(sx*sy)`、`x` 取 `sx`、`y` 取 `sy`、`none` 不缩放；定义体（mask/clipPath/pattern/marker）
+内文本跟随宿主 `body_policy`：`xy`/`x`/`y` 缩、`position`/`none` 原样（坐标仍按 R58）。绝对单位 `pt`/`pc`/`cm`/`mm`/`in`
+数值×因子、后缀保留；`em`/`%`/`rem` 等相对单位原样；leading CSS 注释与继承 `<g font-size>` 已支持（见 `tag-protocol.md` §1）。
+输出分组与缩进见 `tag-protocol.md` §1 末尾（`svg_grid-panelN`/`labelsN`/`cellN`、组合图复用、两空格缩进）。
 所以等比缩放（`sx = sy = s`）时，组图后文字的相对大小**与设计一致**——整张图就像一张图片被放大/缩小
 （`convert` 的 `data-scale="position"` 也不例外）；旧契约"协议永不缩放 font-size、文字相对大小 = 设计 ÷ `s`"
 已废除（S22 实测旧行为 `s = 4.8` 时文字只剩 13–21%，正是用户 2026-12-19 报告的问题）。

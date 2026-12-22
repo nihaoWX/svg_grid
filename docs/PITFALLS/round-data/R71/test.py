@@ -522,8 +522,8 @@ def family_d():
 
     tagmd = read("ARCHITECTURE/tag-protocol.md")
     check("font-size` 在任何策略下都不缩放" not in tagmd
-          and "文字缩放（R71 新契约）" in tagmd
-          and "position` 坐标重映射、**文字（`font-size`/`textLength`）按" in tagmd
+          and ("文字缩放（R71 新契约" in tagmd or "文字缩放（R71 新契约，R72 修正定义体边界）" in tagmd)
+          and "panel 级文字（`font-size`/`textLength`）按" in tagmd
           and "`none` 不缩放" in tagmd,
           "D1 tag-protocol.md carries the R71 contract (font-size/textLength scale)")
     layout = read("ARCHITECTURE/layout.md")
@@ -552,16 +552,18 @@ def family_d():
     r57 = read("docs/PITFALLS/round-data/R57/test.py")
     r64b = read("docs/PITFALLS/round-data/R64b/test.py")
     r67 = read("docs/PITFALLS/round-data/R67/test.py")
-    check(re.search(r"^BASELINE = 869\b", r19, re.M) is not None
-          and '"unittests src/lib.rs": 524' in r19
+    # R72 moves the shared exact snapshot on to 883/533/271; the R71 note must
+    # still be present (R71's own contract check is D1).
+    check(re.search(r"^BASELINE = 883\b", r19, re.M) is not None
+          and '"unittests src/lib.rs": 533' in r19
           and '"unittests src/main.rs": 79' in r19
-          and '"tests/selftest/main.rs": 266' in r19
-          and "R71 加 13 条" in r19,
-          "D7 R19 snapshot 869 = 524 + 79 + 266 with R71 note")
-    check("869 = 524 + 79 + 266" in r57 and "== baseline == 869" in r57
-          and '"unittests src/lib.rs": 524' in r64b
-          and "PASS  869 `#[test]`" in r67,
-          "D8 R57/R64b/R67 count snapshots updated to 869/524")
+          and '"tests/selftest/main.rs": 271' in r19
+          and "R71 加 13 条" in r19 and "R72 加 9 条" in r19,
+          "D7 R19 snapshot 883 = 533 + 79 + 271 with R71/R72 notes")
+    check("883 = 533 + 79 + 271" in r57 and "== baseline == 883" in r57
+          and '"unittests src/lib.rs": 533' in r64b
+          and "PASS  883 `#[test]`" in r67,
+          "D8 R57/R64b/R67 count snapshots updated to 883/533/271")
     limits = ["src/transform/text.rs", "src/transform/tests_r71.rs",
               "src/transform/walk.rs", "src/style.rs", "src/warnings/mod.rs",
               "src/convert/cli.rs"]

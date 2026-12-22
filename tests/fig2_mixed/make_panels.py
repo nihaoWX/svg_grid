@@ -17,9 +17,10 @@ This script turns every band into standalone panel SVGs:
     rasterises a colour bar).  The figure is drawn **at the exact size of the
     grid cell it will occupy** (4661 x 809 canvas units) and every point-valued
     size is multiplied by ``k = 600/72`` — a panel drawn at its design point size
-    and then blown up into a cell keeps its ``font-size`` (the tag protocol never
-    rescales it), so drawing it at cell scale is what makes ``s = cell/canvas``
-    come out at 1.
+    and then blown up into a cell: since R71 the tag protocol rescales
+    ``font-size``/``textLength`` with the panel (geometric mean under
+    ``xy``/``position``), but drawing at cell scale still keeps ``s = cell/canvas``
+    at 1 and leaves point radii/relative units with zero residual.
   * **B** and **C** are the ChimeraX / RDKit rasters, wrapped in a **bitmap
     panel SVG**: an ``<image>`` filling an axis-aligned box with
     ``preserveAspectRatio="none"`` (so the box is filled, never letterboxed).

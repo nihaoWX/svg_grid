@@ -12,14 +12,26 @@
 | 面板几何 | 画布盒：`viewBox`（4 个数，优先），否则根 `width`/`height` | 缺画布或尺寸非正 ⇒ **直接报错退出** |
 | 缩放策略 | `<g data-scale="xy\|x\|y\|position\|none">`（逐层继承，子级覆盖） | 默认 `none`：只平移不缩放，面板不适配格子 |
 
-策略语义：`xy` 坐标双向重映射、尺寸按 `sqrt(sx*sy)` 缩放；`position` 坐标重映射、**文字（`font-size`/`textLength`）按
+策略语义：`xy` 坐标双向重映射、尺寸按 `sqrt(sx*sy)` 缩放；`position` 坐标重映射、**panel 级文字（`font-size`/`textLength`）按
 `sqrt(sx*sy)` 缩放**，而点径/`stroke-width` 等尺寸不变；`none` 整块平移、内部坐标与尺寸都不重算。
-**文字缩放（R71 新契约）**：`<text>`/`<tspan>` 的 `font-size`（属性与 style）和 `textLength` 随几何一起缩放——
+**文字缩放（R71 新契约，R72 修正定义体边界）**：panel 级 `<text>`/`<tspan>` 的 `font-size`（属性与 style）和 `textLength` 随几何一起缩放——
 `xy`/`position` 取几何平均 `sqrt(sx*sy)`（与 `xy` 下的 `stroke-width` 同规则）、`x` 取 `sx`、`y` 取 `sy`、`none` 不缩放；
-只乘**无量纲数值或带 `px` 后缀**的长度（后缀原样保留）；相对单位 `em`/`%` 等与无法解析的值**原样留下**（它们本已相对
-父字号，再乘会双重缩放），非有限值按 W7 原样保留。点径 `circle r`/`ellipse rx,ry`/`stroke-width` 在 `position`/`none`
-下仍不缩放。定义体（无 `viewBox` 的 pattern/mask/clipPath 等、user-space 单位）的 `font-size` 继续按宿主策略缩放
-（R58；`position`/`none` 宿主 ⇒ 定义体原样）。`convert` 出的 `<text>` 包在 `data-scale="position"` 里，所以也随格子缩放。
+**定义体（mask/clipPath/pattern/marker 等 user-space 定义体）内的文本跟随宿主 `body_policy` 门控**：`xy`/`x`/`y` 宿主按
+`Scale`/`ScaleX`/`ScaleY` 缩放，`position`/`none` 宿主保持原样（与定义体坐标的 R58 行为一致，坐标重映射不变）。
+只乘**绝对长度单位**（无单位、`px`、`pt`、`pc`、`cm`、`mm`、`in`；数值乘因子、后缀原样保留，`12pt`→`24pt`）；相对单位
+`em`/`%`/`rem` 等与无法解析的值**原样留下**（它们本已相对父字号，再乘会双重缩放），非有限值按 W7 原样保留。
+`<g font-size>` 等可继承的 `font-size` 也按同一因子缩放一次（子 `<text>` 无自有字号时随继承）；style 里 leading CSS 注释
+（`/* c */ font-size: 12px`）在匹配属性名时跳过并原样保留，不破坏其余声明。点径 `circle r`/`ellipse rx,ry`/`stroke-width` 在
+`position`/`none` 下仍不缩放。`<defs><g>` 里经 `<use>` 引用的普通 `<g>` 文本不是定义体，仍随引用面板策略缩放。
+`convert` 出的 `<text>` 包在 `data-scale="position"` 里，所以 panel 级也随格子缩放。
+
+**产物分组（R72）**：每个真实 `--input` 面板外层是 `<g id="svg_grid-panelN">`（N 按真实面板顺序 1 起，空垫片不编号，保留内层
+`data-scale` 与 `data-svg-grid-cell` 标记）；每个产生的 `--labels` 字母 `<text>` 包在 `<g id="svg_grid-labelsN">`（N 按产生顺序 1 起，
+`""` 空项不产生 `<text>` 也不占号）；每个网格格位（含空垫片）由 `<g id="svg_grid-cellN">` 包住该格的 panel 组与 labels 组，
+N 按网格左到右、上到下 1 起，空垫片仍占格位编号并输出空 cell 组。输入本身已是 svg_grid 产物（含 `svg_grid-` 前缀 id 的
+panel/cell/labels `<g>`）时复用既有分组、不再重复包内层；作为单一输入时整个产物复用（去掉重复白底），与其他输入混装时只给
+最外层加新 panel/cell 组并由 `namespace_ids` 命名空间化内部 id 保证全文档唯一。`dom::serialize` 输出两空格缩进的换行 XML
+（`--output-svgz` 同一序列化，压缩后解压逐字节一致）；文本节点内容不插入影响渲染的空白，`<text>`/`<tspan>` 保持行内。
 
 **产物不含面板盒**：`convert` 与 `plot-grid` 的产物都不再发出任何
 `<rect data-panel-box="main" .../>`。老式手工输入若仍带这个隐藏 rect，作为**兼容输入**接受，

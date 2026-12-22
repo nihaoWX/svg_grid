@@ -405,7 +405,7 @@ def family_d():
     check(proc.returncode == 0 and "PASS  4 bypass self-test(s) all red" in proc.stdout,
           "D/gate --self-test 4 绕过全红", proc.stdout[-200:] + proc.stderr[-200:])
     proc = subprocess.run([sys.executable, str(gate)], capture_output=True, text=True)
-    check(proc.returncode == 0 and "PASS  869 `#[test]` function(s) all assert something" in proc.stdout,
+    check(proc.returncode == 0 and "PASS  883 `#[test]` function(s) all assert something" in proc.stdout,
           "D/gate 全树 PASS 869", proc.stdout[-200:] + proc.stderr[-200:])
     src = write("d-tspan", blank(CLASSES["tspan-x"][0]))
     rc, text, data = convert_write(VIS, src, TMP / "d.svg")

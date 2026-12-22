@@ -476,10 +476,16 @@ def family_d():
                 differing.add(key)
     check(differing <= {"ms", "svg_bytes", "png_bytes", "ink_pixels"},
           "D4 only ms/bytes/ink_pixels differ vs base", differing)
-    smaller = sum(1 for k in nf if nf[k]["svg_bytes"] < bf[k]["svg_bytes"])
-    check(smaller == 57,
-          "D5 canvas is the natural size now (SVG bytes smaller on 57 composed "
-          "fixtures; 48 pt removed)", smaller)
+    # R72 recalibration: R70 proved the natural canvas by SVG byte shrink vs
+    # the pre-R70 base. R72 adds readable indentation and the three
+    # `svg_grid-*` wrapper groups, so output bytes are no longer a size oracle.
+    # Natural size is proven semantically by D7 (viewBox == tagged size) and
+    # D7b; here we only require the formatting growth to be present on the
+    # composed fixtures (base was a smaller minified SVG).
+    grown = sum(1 for k in nf if nf[k]["svg_bytes"] > bf[k]["svg_bytes"])
+    check(grown == 56,
+          "D5 calibrated to R72: pretty-printed/wrapped SVG bytes grow on 56 "
+          "composed fixtures (natural size proven by D7 viewBox)", grown)
     inkdiff = [(k, nf[k]["ink_pixels"], bf[k]["ink_pixels"]) for k in nf
                if nf[k].get("ink_pixels") != bf[k].get("ink_pixels")]
     check(len(inkdiff) == 5 and all(abs(a - b) <= 14 for _, a, b in inkdiff),

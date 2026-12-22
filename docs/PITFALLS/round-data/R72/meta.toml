@@ -1,0 +1,72 @@
+id = "R72"
+date = "2026-12-22"
+verdict = "修复"
+
+family = [
+  "P2（R71 评审 P2）：`position`/`none` 宿主下 user-space 定义体（mask/clipPath/pattern/marker 等）内 `<text>`/`<tspan>` 的 `font-size`/`textLength` 保持原样（12/50），`xy`/`x`/`y` 宿主按 `body_policy` 缩放（xy 24/100）；定义体坐标重映射保持 R58 现状不动（position mask body x=20、none x=10）。`src/transform/walk.rs:152-179` 新增 `let text_policy = if body { body_policy(policy) } else { Some(policy) };` 门控；`<defs><g>` 经 `<use>` 的普通 `<g>` 文本不是定义体，position 下仍缩 24（d1render oracle diff 0/0）。",
+  "P3-1：绝对单位 `pt`/`pc`/`cm`/`mm`/`in` 纳入文字缩放：`src/style.rs:58-60` 新增 `is_absolute_font_unit`（无单位/`px`/`pt`/`pc`/`cm`/`mm`/`in`），数值×因子、后缀保留（12pt→24pt，d1render oracle diff 0/0，ink 735）；相对 `em`/`%`/`rem`/`ex` 等仍原样。",
+  "P3-2：`style` 里 leading CSS 注释：`src/style.rs:124-140` 新增 `split_leading_comments`，`/* note */ font-size: 12px; fill: red` → `/* note */ font-size: 24px; fill: red`（多声明不破坏，未闭合注释不当注释）。",
+  "P3-3：继承 `<g font-size>`：`src/transform/text.rs:84-95` 新增 `rewrite_inherited_font_size`（非 text/tspan 元素的 `font-size` 属性与 inline style 按同一因子缩放一次，不重复缩 `<text>` 自有字号）；xy 下 `<g font-size=12>`→24，d1render oracle diff 0/0 ink 91。",
+  "C1/C2/C3：输出三种 `<g>` 分组（新 `src/groups.rs`）：每个真实输入面板外包 `<g id=\"svg_grid-panelN\">`（N 按真实面板顺序 1 起，空垫片不编号，保留内层 `data-scale`/`data-svg-grid-cell`）；`--labels` 产生的每个 `<text>` 包 `<g id=\"svg_grid-labelsN\">`（N 按产生顺序，`\"\"` 空项无 text 不占号）；每个格位由 `<g id=\"svg_grid-cellN\">` 包住该格 panel 组与 labels 组（N 按网格左到右、上到下 1 起，空垫片仍占号并输出空 cell 组）。",
+  "C4：组合图复用识别：`src/groups.rs:13-30 has_svg_grid_groups` 以 `g` 的 `id` 前缀 `svg_grid-`（含已命名空间化 `-svg_grid-panel/cell/labels`）为键。单一输入且无新 label ⇒ 整份产物复用（跳过重复白底、无新增 wrapper、id 不重命名，输出与输入逐字节相同）；与其他输入混装 ⇒ 新外层 panel/cell，内部 id 经 `namespace_ids` 前缀保证全文档唯一、不重复包内层。",
+  "C5：XML 缩进：新 `src/serialize.rs`（`dom::serialize` 委托），两空格缩进、每个元素/组 `<g>` 各自成行、空元素自闭合、唯一结尾换行；`<text>`/`<tspan>`/`<textPath>` 或含文本的子树保持行内、文本节点不插入空白；`--output-svgz` 解压后与 `.svg` 逐字节相同（gzip 头外的序列化内容一致），重复运行字节相同。",
+  "文档：`ARCHITECTURE/tag-protocol.md` 定义体文本跟随 `body_policy`、绝对单位列表、leading 注释/继承字号、三组输出/复用/缩进；`ARCHITECTURE/layout.md` §4 R72 修正定义体边界；`docs/general-figure-guide/{SKILL.md,references/02a_svg_grid_assembly.md}` 指南同步（真源 `tools/svg_grid/docs/general-figure-guide/`，镜像 `tools/manuscripts_skills/general-figure-guide/` 已 rsync，`diff -rq` 空）；归档 script 旧文案（`tests/fig2_mixed/README.md`、`make_panels.py`、`tests/s22_repro/compose_s22.py`、`make_panels_svg.py`、`s22_compose.py`、`prescale.py`）更正为 R71 语义；`R71/meta.toml` 过宽 note 与 M6 变异行更正记在本轮 meta 与 issue #11 正文。",
+  "测试与旧证据：新增 `src/transform/tests_r72.rs` 9 条 lib 单测、`tests/selftest/compose/r72.rs` 5 条 selftest；`tests/selftest/defs/mod.rs`、`compose/path.rs`、`compose/lenient.rs`、`compose/r68.rs` 随缩进/复用更新断言（`common::tag_attr_value` 新辅助），`src/transform/tests_r64.rs` 两条 expected 改 pretty 形态，`tests_r71.rs` 补 pt/pc/cm/mm/in 与相对单位循环；总数 869→883 = 533 lib + 79 main + 271 selftest，R19/R57/R64b/R67 精确快照同步。旧证据口径：R70 D5 由字节变小改语义（D7 viewBox 证自然尺寸，56 个产物字节因缩进/包裹变大）、R32 SHA 基线改 ET 语义断言、R29/R30 格原点正则跳过新增 `<g>` wrapper、R71 D1 文档句按 R72 更正措辞、R70b/R71 计数快照更新 883/533/79/271。",
+  "证据：新增 `docs/PITFALLS/round-data/R72/{test.py,meta.toml}`（72 checks，A/B/C/D/E/F/G/T 族）；三模式：默认 72 pass/0 fail rc=0、`SVG_GRID_BIN=/tmp/r72_before_bin/svg_grid` 48 pass/24 fail rc=1、`SVG_GRID_BIN=/nope` rc=2。变异 9 条实跑全红（见 issue #11）。语料：237 `tests/**/*.svg` convert 235 字节相同 + 2 双方 rc=1（mathtext 原有）；58 fixtures plot-grid 57 输出（1 双方失败 mathtext），新 vs 修前 d1render 57/57 像素相同（xor 0）、`--plan` 57/57 相同。",
+]
+
+closures = [
+  { finding = "R72-F1", tier = "代码" },
+  { finding = "R72-F2", tier = "代码" },
+  { finding = "R72-F3", tier = "代码" },
+  { finding = "R72-F4", tier = "代码" },
+  { finding = "R72-F5", tier = "代码" },
+  { finding = "R72-F6", tier = "代码" },
+  { finding = "R72-F7", tier = "代码" },
+  { finding = "R72-F8", tier = "代码" },
+  { finding = "R72-F9", tier = "代码" },
+  { finding = "R72-F10", tier = "文档" },
+  { finding = "R72-F11", tier = "文档" },
+  { finding = "R72-F12", tier = "文档" },
+  { finding = "R72-F13", tier = "文档" },
+  { finding = "R72-F14", tier = "检查" },
+  { finding = "R72-F15", tier = "检查" },
+  { finding = "R72-F16", tier = "检查" },
+]
+
+run_before = [
+  "R3", "R4", "R5", "R6", "R7", "R10", "R11", "R25", "R28", "R29", "R30", "R31",
+  "R32", "R33", "R34", "R35", "R38", "R40", "R41", "R44", "R45", "R46", "R48",
+  "R49", "R53", "R55", "R57", "R70", "R71",
+]
+
+touched = [
+  { round = "R19", why = "BASELINE 869→883、COUNTS lib 524→533 / selftest 266→271，注释补 R72 +9 lib/+5 selftest" },
+  { round = "R57", why = "测试总数快照 869/524/79/266 → 883/533/79/271（A 族精确相等断言同步）" },
+  { round = "R64b", why = "BASELINE lib 524→533、selftest 266→271" },
+  { round = "R67", why = "D 族 gate 全树期望 PASS 869→883" },
+  { round = "R70", why = "D5 字节变小判据改 R72 语义口径（D7 viewBox 证自然尺寸；缩进/分组使 56 产物字节变大）" },
+  { round = "R70b", why = "D1/D2 计数快照 883/533/79/271 与 R72 +14 注释" },
+  { round = "R71", why = "D1 tag-protocol 文案按 R72 修正；D7/D8 计数快照 883/533/79/271；meta note 过宽措辞与 M6 变异行更正见 R72 meta/issue #11" },
+  { round = "R29", why = "格原点正则跳过新增 svg_grid-cell/panel `<g>` wrapper（断言仍语义化：data-svg-grid-cell → 内层 position circle）" },
+  { round = "R30", why = "同 R29：格原点正则跳过新增 wrapper" },
+  { round = "R32", why = "tagged 输出 SHA-256 基线改 ET 语义断言（无 panel box、cell1/panel1、内层 cell 0、pretty XML）" },
+]
+
+note = """
+为什么认定同类：R72 主任务是 INSTRUCTIONS.md「svg_grid输出的svg内部结构」的三组 `<g>`/复用/缩进，同时收 R71 评审 P2（定义体文本不受 body_policy 门控、文档与 walk 注释过宽）与 P3 择要（绝对单位、leading CSS 注释、继承 `<g font-size>`、归档脚本旧字符串、R71 meta 更正）；不拆文件 `src/convert/traced.rs` 50073 B 留 R73。
+根因（已证）：R71 的 `walk.rs` 对所有 text/tspan 直接调 `rewrite_text_lengths(policy)`，没有对定义体走 `body_policy`，mask/clipPath body 在 position 下被缩 24；`style.rs` 只认裸数与 `px`、分割声明不跳注释；R71 只处理 text 自身字号，`<g font-size>` 继承未缩；`dom::serialize` 原先单行输出、无 wrapper 层、复合输入被再包一层。
+怎么修：`walk.rs` 引入 text_policy 门控；`style.rs` 增 `is_absolute_font_unit`/`split_leading_comments`；`text.rs` 增 `rewrite_inherited_font_size`；`lib.rs` 改输出树并新增 `groups.rs`（三组 wrapper、`has_svg_grid_groups`、`without_background`、`svg_grid_element`）与新 `serialize.rs`（pretty XML，文本子树 inline）；文档/指南/归档脚本/旧证据快照同步；证据 72 checks 默认 72/0、pin 48/24、nope rc=2。
+变异 9 条实跑全红：M1 body text gate 移除（lib clip_path_body_text_follows_body_policy、mask_body_text_stays_verbatim_under_position_and_none）；M2 只认 px（absolute_font/text_length_units、leading_css、unparseable）；M3 leading 注释不跳（style_leading_css_comment...）；M4 继承 `<g font-size>` 不缩（inherited_g_font_size_scales_once、compose absolute_units...）；M5 panel wrapper 去掉（compose r68 + r72 3 条）；M6 labels wrapper 去掉（compose r72 2 条）；M7 cell wrapper 去掉（compose r68 + r72 3 条）；M8 复用识别关（compose r68 + r72 2 条）；M9 缩进关（tests_r64 2 条）。
+不弄坏前面：R58 定义体坐标/字号语义保留并补 P2 门控；point radius/stroke-width position/none 不变；--labels 字母在 transform 后生成不变；渲染语义新 vs 修前 d1render 57/57 fixtures xor 0/0；`--plan` 57/57 字节相同；273 corpus convert 仅 2 原有双方失败。R72 正式记录时针对 `/tmp/r72_before_bin` 48/24 红。
+旧证据主树实跑 30/72 绿（R3–R7/R10/R11/R25/R28–R35/R38/R40/R41/R44–R46/R48/R49/R53/R55/R57/R70/R71/R72）；红为 /tmp 引脚/基线缺失（R13–R22 等嵌套链依赖 R8/R9；R54/R56/R58/R59/R60/R61/R62/R63–R69 缺 /tmp 旧二进制）与预存 `src/convert/traced.rs` 50073 B（base 已红）、R15 依赖 ~/svg_grid/fixtures 旧布局、R23 预存 install.ps1 等环境/存量问题，与 R72 修改无关的预存红如实披露。4 MISSING（R62b/R64b/R66b/R70b）为 run_old_evidence.sh 目录名 glob 双拼路径 bug，单独执行均通过。
+更正 R71/meta.toml（只增不改，记于本条与 issue #11）：note 第 3 条「定义体按宿主策略（…position 宿主原样）」过宽——R71 的 `walk.rs` 无条件改写 `<text>/<tspan>`，position 宿主上 mask/clipPath body 文本被缩 24（R58 body_policy 只作用坐标）；M6 变异（None→Some(1.0)）只被单测 `transform::text::tests::text_scale_factor_policy_table` 打红（lib 523 pass/1 fail），R71 证据 80/0 仍绿，meta 原文「变异 7 个实跑全红」过宽，应记为 6 个证据级全红 + M6 仅单测红。
+不修改：PROGRESS.md / ARCHITECTURE.md 不改（Arranger 负责）；docs/nh-figure 未改；`docs/PITFALLS/` 旧报告（v13 已删）未动；单文件 ≤20000 B（src/lib.rs 19795、src/transform/walk.rs 18756、src/style.rs 10522、src/dom.rs 18045、新 groups.rs 3673、serialize.rs 3896、tests_r72.rs 10096、compose/r72.rs 10061、R72/test.py 33413 为证据脚本不计源码限）。
+"""
+
+how_to_run = """
+cd <repo> && python3 docs/PITFALLS/round-data/R72/test.py                                 # rc=0（72 checks；A/B/C/D/E/F/G/T）
+SVG_GRID_BIN=/tmp/r72_before_bin/svg_grid python3 docs/PITFALLS/round-data/R72/test.py     # 有牙：48 pass / 24 fail rc=1
+SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R72/test.py                            # 缺二进制 rc=2
+bash docs/PITFALLS/round-data/R49/run_old_evidence.sh [R...]                               # 旧证据逐轮顶层跑（ran.txt 由脚本写）
+"""

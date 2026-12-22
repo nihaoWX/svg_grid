@@ -27,7 +27,11 @@ fn malformed_path_d_is_passed_through_verbatim_with_a_warning() {
         assert!(stderr.contains("<path d>"), "{d}: {stderr}");
         assert!(stderr.contains("kept verbatim"), "{d}: {stderr}");
         let svg = fs::read_to_string(&out).unwrap();
-        assert_eq!(attr_value(&svg, "d"), d, "d must not change one byte");
+        assert_eq!(
+            tag_attr_value(&svg, "path", "d"),
+            d,
+            "d must not change one byte"
+        );
 
         let _ = fs::remove_file(input);
         let _ = fs::remove_file(out);
@@ -77,7 +81,7 @@ fn non_finite_numeric_attribute_warns_but_keeps_the_existing_bytes() {
     assert!(stderr.contains("kept verbatim"), "{stderr}");
     let svg = fs::read_to_string(&out).unwrap();
     assert_eq!(
-        attr_value(&svg, "cx"),
+        tag_attr_value(&svg, "circle", "cx"),
         "nan",
         "the author's bytes are kept: {svg}"
     );
@@ -99,7 +103,11 @@ fn non_finite_length_is_flagged_even_when_the_policy_leaves_it_unscaled() {
     assert!(stderr.contains("<circle r>"), "{stderr}");
     assert!(stderr.contains("non-finite"), "{stderr}");
     let svg = fs::read_to_string(&out).unwrap();
-    assert_eq!(attr_value(&svg, "r"), "nan", "untouched under this policy");
+    assert_eq!(
+        tag_attr_value(&svg, "circle", "r"),
+        "nan",
+        "untouched under this policy"
+    );
 
     let _ = fs::remove_file(input);
     let _ = fs::remove_file(out);
