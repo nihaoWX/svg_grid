@@ -5,11 +5,11 @@
   `default-assembly.md`/`default-draw.md` 同步到数据根 `~/svg_grid/style/{assembly,draw}/`；③ `--plot-margin`
   按百分比（默认四边 1.2%、累积、裸值取默认、显式也按百分比）；④ `<text>` 字号随画布放缩（只缩文字，
   图形/转曲不动）；⑤ 输出三种 `<g>`（`svg_grid-panelN`/`labelsN`/`cellN`）与 XML 缩进；⑥ 白底 rect 保留。
-  `docs/nh-figure` 由用户维护、只读。**R1–R71 已入账**（`round-data/R3…R71`）。**R71 已收口**（`<text>`/`<tspan>` font-size/textLength 随面板缩放）；下一步 R72（输出三种 `<g>` id 与 XML 缩进）。
+  `docs/nh-figure` 由用户维护、只读。**R1–R72 已入账**（`round-data/R3…R72`）。**R72 已收口**：输出三种 `<g>`（`svg_grid-panelN`/`labelsN`/`cellN`）+ pretty XML 缩进（`src/serialize.rs`/`src/groups.rs`）+ 组合图复用识别，并修 R71 评审 P2（`position`/`none` 定义体文本保持原样）与 P3（绝对单位 `pt/pc/cm/mm/in`、leading CSS 注释、继承 `<g font-size>`）。下一步 R73。
 - **主库 `src/`**：纯 SVG 组图器。支持图元 `circle/ellipse/rect/line/polyline/polygon/path/image/text/tspan`
   + `stroke-width` + `rotate(a,x,y)`；布局 cowplot 式（`--height` 可省、`--rel-*` 倍数、省略按面板纵横比、
   `--input none` 垫片、`rel_*` fail-closed）；`--normalize-input-max-side` 归一化；`convert/` 自 R42 起是
-  `src/convert/` 模块。**测试 869 项**（524 lib + 79 main + 266 selftest）全绿，`fmt`/`clippy -D warnings` 干净。
+  `src/convert/` 模块。**测试 883 项**（533 lib + 79 main + 271 selftest）全绿，`fmt`/`clippy -D warnings` 干净。
 - **`doctor` 全量**：**57 pass / 0 fail / 1 skip**（`matplotlib/mathtext` 按 MANIFEST 计 SKIP）。
 - **告警 W1–W10**：W1–W6/W9 非致命、默认静音（`--verbose` 展开，退出码与产物字节不变）；W7（值被原文
   保留）与 W10（含文字转曲）默认出声（W10 可 `--traced-text=off` 静默）；**W3 rc=2、W8 rc=3** 不写产物
@@ -20,8 +20,8 @@
   判据，`convert --report-traced`；`plot-grid` 默认 W10 一行、`--verbose` 逐候选，不改 `data-scale`/产物字节。
 - **成品交付前检查**：`scripts/check_deliverable.py`（死白带/外框 2px 墨迹）。**文档**：`docs/general-figure-guide/`
   规范源（首选 `02a`、回退 `02b`），两副本 `diff -r` 须为空；`INSTRUCTIONS.md` 用户手写只读；HARNESS 两件套
-  = 本文件 + `ARCHITECTURE.md` + `ARCHITECTURE/`，不设 `DECISIONS.md`。**账本**：`pitfalls-manager`，R1–R71，
-  `link` 组 L1–L70；锚点 `[tools/svg_grid, monorepo]`。
+  = 本文件 + `ARCHITECTURE.md` + `ARCHITECTURE/`，不设 `DECISIONS.md`。**账本**：`pitfalls-manager`，R1–R72，
+  `link` 组 L1–L71；锚点 `[tools/svg_grid, monorepo]`。
 - **发布/安装**：`v0.1.0` 已发布（`c7246e3`）；`install.sh`/`install.ps1` 只装预编译二进制；源码安装器
   `scripts/install-from-source.sh` 编译 + 二进制 + 语料 + 字体 + 默认风格（`--no-styles`/`--check`）；网络 `install.sh`/`install.ps1`
   二进制 + 从 main raw 下载两默认风格；两条安装器都不装 skill。
@@ -31,6 +31,7 @@
 
 （细节在账本与 `ARCHITECTURE.md`，不在此重复。）
 
+- 2026-12-22 **R72 输出三种 `<g>` + pretty XML + 组合图复用**：`svg_grid-panelN`（每个真实 panel，空垫片不编号）/`svg_grid-labelsN`（`--labels` 每条 text）/`svg_grid-cellN`（左到右、上到下，空垫格也占号），cell 包 panel 与 labels；输入含 `svg_grid-` 前缀 id 的组合产物复用不重复包（id 唯一）；`dom::serialize` 拆到 `src/serialize.rs`（缩进换行、text 子树 inline、svgz 一致）；并修 R71 评审 P2（`position`/`none` 宿主定义体 text 保持原样，经 `body_policy` 门控）与 P3（`pt/pc/cm/mm/in` 乘且保留后缀、style leading `/* */` 注释、继承 `<g font-size>`）；测试 869→883（`tests_r72` 9 + compose/r72 5）。旧证据 R32/R70/R29/R30 字节断言改语义断言已入账。
 - 2026-12-22 **R71 `<text>`/`<tspan>` 字号随面板缩放**：新 `src/transform/text.rs`（`text_scale_factor`：`xy`/`Scale`/`position`→几何平均、`x`→sx、`y`→sy、`none`→不缩；`rewrite_text_lengths` 属性+style、仅无量纲/`px`、相对单位与乱码原样、非有限 W7）；`walk.rs` 全部 text/tspan 调用；`convert` 的 position 包裹因此随之缩放；`circle r`/`stroke-width` 在 position/none 仍不动；NOTE_FONT_SIZE、help、convert hint（159 字符）、tag-protocol/layout §4/warnings/指南两副本同步；R19/R57/R64b/R67/R70b 计数快照、R25 hint 同步。测试 856→869（+13 `tests_r71`）；d1render：xy/position/style/tspan/textLength 修前 xor 519–551→0，`position aniso` 残余 2539/1630（几何平均，诚实残余）。
 - 2026-12-21 **R70–R70b `--plot-margin` 画布百分比**：默认每边 1.2%、累积、裸值取默认、显式同比例；
   `--height` 省略时上下边联立求解（`layout.rs:compute_grid`，无解 fail-closed）；`auto_label_top` 贯穿；
@@ -80,7 +81,7 @@
 
 # In Progress
 
-- 下一轮 R72（用户 2026-12-19 README：输出三种 `<g>` `svg_grid-panelN`/`labelsN`/`cellN` + XML 缩进；组合图复用识别）预研中。
+- 下一轮 R73：门禁修复（`src/convert/traced.rs` 拆文件到 ≤20000 B、旧 `--plot-margin 24` 句、两副本同步）。
 
 
 # Known Issues
@@ -127,8 +128,8 @@
 
 # Next Steps
 
-1. **新会话先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。R71 已收口，派 R72（输出三种 `<g>` 与 XML 缩进、组合图复用识别）。
-2. 后续轮次（用户 2026-12-19 需求）：R72 三种 `<g>` id + XML 缩进 + 组合复用识别；R73 门禁修复（`src/convert/traced.rs` 拆文件、旧 `--plot-margin 24` 句、两副本同步）。
+1. **新会话先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。R72 已收口，派 R73（门禁修复：`src/convert/traced.rs` 拆文件、旧 `--plot-margin 24` 句、两副本同步）。
+2. 后续轮次：R73 门禁修复；之后消费 R72 评审回执（若有 P1/P2）。
 3. **每轮走同一条链**：动手前 `query <要改位置> --repo <本工具目录>` → 修 → `record` 入账 → 删驱动报告 →
    有改名/移动/拆分则 `link`。**语义分支先证后写**：先读 `usvg` 与参考渲染器实测（resvg/cairosvg）。
 4. **（用户定）** Known Issues 待裁决：W6 容差与嵌套假阳性、RDKit 方言重测、两份旧 `DECISIONS.md`、span 能力。
