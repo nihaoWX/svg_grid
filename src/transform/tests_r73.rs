@@ -219,11 +219,14 @@ fn owner_definition_scales_mask_and_marker_only_for_user_space() {
         ),
         DOUBLED,
     );
-    // `markerUnits` default is strokeWidth: its body is left alone, but the
-    // definition's own inherited font-size is still rewritten by the gate (24).
+    // R74: `markerUnits` default is strokeWidth, so the whole body scales with
+    // the (already scaled) stroke width; its own inherited font-size is in those
+    // marker units and stays verbatim 12 under xy too (d1render oracle: 12 vs
+    // 24 differs by 577 px). A user-space marker still scales to 24 (tested in
+    // `definition_own_font_size_is_verbatim_under_position_and_none`).
     assert_eq!(
         attr(&stroke, "marker", "font-size"),
-        Some("24".into()),
+        Some("12".into()),
         "{stroke}"
     );
 }

@@ -154,6 +154,38 @@ pub(super) fn marker_body_is_verbatim(element: &Element) -> bool {
         .is_some_and(patterns::valid_view_box)
 }
 
+/// Whether a definition's **own** `font-size` lives in a body the renderer
+/// already maps (R74): viewBox pattern/marker/symbol and objectBoundingBox
+/// gradients via [`body_is_verbatim`], plus objectBoundingBox mask/clipPath
+/// bodies and `markerUnits="strokeWidth"` markers (the body scales with the
+/// already-scaled stroke width). Their numbers must stay verbatim under every
+/// policy including `xy` — d1render scale(2) oracle: keeping 12 matches at
+/// 0/0, scaling to 24 differs by 5502 px (viewBox pattern), 428 px (viewBox
+/// marker), 577 px (strokeWidth marker), 1660 px (viewBox symbol), 13 px (obb
+/// mask). A user-space body (plain pattern/marker/mask/clipPath, filter,
+/// user-space gradient) still follows `body_policy`.
+pub(super) fn definition_body_is_verbatim(
+    element: &Element,
+    patterns: &PatternIndex,
+    links: &IdIndex,
+) -> bool {
+    if body_is_verbatim(element, patterns, links) {
+        return true;
+    }
+    match element.name.as_str() {
+        "mask" => {
+            super::units::units_of(element, "maskContentUnits", Units::UserSpaceOnUse)
+                == Units::ObjectBoundingBox
+        }
+        "clipPath" => {
+            super::units::units_of(element, "clipPathUnits", Units::UserSpaceOnUse)
+                == Units::ObjectBoundingBox
+        }
+        "marker" => element.attr("markerUnits") != Some("userSpaceOnUse"),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

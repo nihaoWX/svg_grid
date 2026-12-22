@@ -16,8 +16,7 @@
 `sqrt(sx*sy)` 缩放**，而点径/`stroke-width` 等尺寸不变；`none` 整块平移、内部坐标与尺寸都不重算。
 **文字缩放（R71 新契约，R72 修正定义体边界）**：panel 级 `<text>`/`<tspan>` 的 `font-size`（属性与 style）和 `textLength` 随几何一起缩放——
 `xy`/`position` 取几何平均 `sqrt(sx*sy)`（与 `xy` 下的 `stroke-width` 同规则）、`x` 取 `sx`、`y` 取 `sy`、`none` 不缩放；
-**定义体（mask/clipPath/pattern/marker 等 user-space 定义体）内的文本跟随宿主 `body_policy` 门控**：`xy`/`x`/`y` 宿主按
-`Scale`/`ScaleX`/`ScaleY` 缩放，`position`/`none` 宿主保持原样（与定义体坐标的 R58 行为一致，坐标重映射不变）。
+**定义体（`defs::DEFINITION_TAGS`：mask/clipPath/pattern/marker/filter/linearGradient/radialGradient，加 `<symbol>`）自身与体内文本跟随宿主 `body_policy` 门控**：`xy`/`x`/`y` 宿主按 `Scale`/`ScaleX`/`ScaleY` 缩放，`position`/`none` 宿主保持原样（与定义体坐标的 R58 行为一致，坐标重映射不变）；**verbatim 定义体**（带 `viewBox` 的 pattern/marker/symbol、`objectBoundingBox` 的 mask/clipPath/gradient、`markerUnits="strokeWidth"` 的 marker）自身字号在任何策略（含 `xy`）都保持原样 12（R74；否则与 renderer 映射后的单位二次缩放，d1render oracle 差 5502/428/1660 px）。**`<defs>` 内普通元素不门控**（`<defs><g><text>` 经 `<use>` 在 position 下仍缩 24）。
 只乘**绝对长度单位**（无单位、`px`、`pt`、`pc`、`cm`、`mm`、`in`；数值乘因子、后缀原样保留，`12pt`→`24pt`）；相对单位
 `em`/`%`/`rem` 等与无法解析的值**原样留下**（它们本已相对父字号，再乘会双重缩放），非有限值按 W7 原样保留。
 `<g font-size>` 等可继承的 `font-size` 也按同一因子缩放一次（子 `<text>` 无自有字号时随继承）；style 里 leading CSS 注释
@@ -30,7 +29,7 @@
 `""` 空项不产生 `<text>` 也不占号）；每个网格格位（含空垫片）由 `<g id="svg_grid-cellN">` 包住该格的 panel 组与 labels 组，
 N 按网格左到右、上到下 1 起，空垫片仍占格位编号并输出空 cell 组。输入本身已是 svg_grid 产物（含 `svg_grid-` 前缀 id 的
 panel/cell/labels `<g>`）时复用既有分组、不再重复包内层；作为单一输入时整个产物复用（去掉重复白底），与其他输入混装时只给
-最外层加新 panel/cell 组并由 `namespace_ids` 命名空间化内部 id 保证全文档唯一。`dom::serialize` 输出两空格缩进的换行 XML
+最外层加新 panel/cell 组并由 `namespace_ids` 命名空间化内部 id 保证全文档唯一。wrapper 的 `N` 是 1 起十进制数、**不接受前导零**（`svg_grid-panel01`/`svg_grid-panel0` 不是产物，照常包 wrapper 并加命名空间，R74）；命名空间形 `X-svg_grid-labels3` 有意保留（按最后一个 `-svg_grid-` 切分，`rsplit_once`）。`dom::serialize` 输出两空格缩进的换行 XML
 （`--output-svgz` 同一序列化，压缩后解压逐字节一致）；文本节点内容不插入影响渲染的空白，`<text>`/`<tspan>` 保持行内。
 
 **已知限制（Known Issues，R73 登记）**：`src/serialize.rs` 对**非 inline 元素**（不在 `<text>`/`<tspan>`/`<textPath>` 子树）其孩子**全为纯空白文本节点**时会折叠成自闭合标签并丢掉这些空白节点（极端输入；未见渲染差异）。不属于本轮修复范围，保留现状并在此登记。

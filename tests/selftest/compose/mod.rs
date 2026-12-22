@@ -14,4 +14,5 @@ mod r68;
 mod r70;
 mod r72;
 mod r73;
+mod r74;
 mod raster;

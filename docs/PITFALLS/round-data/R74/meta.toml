@@ -1,0 +1,56 @@
+id = "R74"
+date = "2026-12-23"
+verdict = "修复"
+
+family = [
+  "A（R73 评审 P2-1）：`src/transform/walk.rs:158-169` `is_def` 改为 `body || defs::is_definition(element) || element.name == \"symbol\"`，覆盖 `src/transform/defs.rs:45-53` `DEFINITION_TAGS` 全集（mask/clipPath/pattern/marker/filter/linearGradient/radialGradient）+ `<symbol>`；新增 `src/transform/domains.rs:157-187` `definition_body_is_verbatim`（`body_is_verbatim` + obb mask/clipPath + `markerUnits != userSpaceOnUse` marker），verbatim 定义体自身继承 `font-size`/inline style 在任何策略（含 xy）保持 12，user-space 定义体走 `body_policy`（position/none 12、xy 24）；`in_defs` 不门控（`<defs><g><text>` 经 `<use>` position 仍 24）。",
+  "B（R73 评审 P2-2）：`ARCHITECTURE/warnings.md:79` W7 行改写为：非 text 元素继承 `font-size=\"nan\"`/`inf` 在任何策略（含 position/none）都报 W7，属性与 inline style 两条路径都报（值原样、rc 与产物字节不变）；R74 测试与证据钉住。",
+  "C（R73 评审 P3）：`src/groups.rs:21-40` `is_grid_suffix` 收紧为首字节 `1..=9` 且其余全 ASCII 数字（`svg_grid-panel01`/`svg_grid-panel0`/`svg_grid-cell00` 不算组合产物，正常包 wrapper 并加命名空间；命名空间形 `X-svg_grid-labels3`/`X-svg_grid-panel2` 按 `rsplit_once(\"-svg_grid-\")` 有意保留并在注释/文档写明）；`R73/meta.toml` 追加 amendments 更正 `tests_r73.rs 8→+9 lib（tests_r73.rs 8 + src/groups.rs 1）` 与 touched R70b 不存在的 `R73 +12 注释`（实为 `R73 加 9 条`）；`R73/test.py` 无四标签 is_def 断言并同步计数快照 906/548/79/279；`ARCHITECTURE/tag-protocol.md:19,32` 登记定义体/verbatim 与前导零 wrapper 口径。",
+  "测试与证据：新增 `src/transform/tests_r74.rs` 5 条 lib 单测（16 个定义标签/symbol 用例表 × position/none/xy × attr/style + verbatim xy + defs g + W7 两策略/两路径 + rect style nan）、`tests/selftest/compose/r74.rs` 4 条 selftest、`src/groups.rs` 1 条 lib 测试；lib 542→548、selftest 275→279、总数 906 = 548 + 79 + 279。新增 `docs/PITFALLS/round-data/R74/{test.py,meta.toml}`（410 行 48 checks，A–D/T 族）：默认 48 pass/0 fail rc=0；`SVG_GRID_BIN=/tmp/r73_pin_bin/svg_grid`（R73 132fe67）24 pass/24 fail rc=1；`SVG_GRID_BIN=/nope` rc=2。",
+  "验证：fmt/clippy `-D warnings` 绿；`cargo test --offline` 906 全绿（只增不减）；doctor 57 pass/0 fail/1 skip；install 后 `sha256sum target/release/svg_grid ~/.local/bin/svg_grid` 一致 `5896f198c91b8c5c698bdbd112532f064efc56b5762f391911602400badd43ed`；237 corpus convert 235 字节相同 + 2 双方 rc=1（mathtext 原有）；58 fixtures plot-grid 57 输出，`--plan` 57/57 相同，d1render 57/57 像素相同；变异 5 条实跑红名见下；R8/R9 全绿。",
+]
+
+closures = [
+  { finding = "R74-F1", tier = "代码" },
+  { finding = "R74-F2", tier = "代码" },
+  { finding = "R74-F3", tier = "文档" },
+  { finding = "R74-F4", tier = "代码" },
+  { finding = "R74-F5", tier = "文档" },
+  { finding = "R74-F6", tier = "检查" },
+  { finding = "R74-F7", tier = "检查" },
+  { finding = "R74-F8", tier = "检查" },
+]
+
+run_before = [
+  "R3", "R4", "R5", "R6", "R7", "R10", "R11", "R25", "R28", "R29", "R30", "R31",
+  "R32", "R33", "R34", "R35", "R38", "R40", "R41", "R44", "R45", "R46", "R48",
+  "R49", "R53", "R55", "R57", "R70", "R71", "R72", "R73",
+]
+
+touched = [
+  { round = "R19", why = "BASELINE 896→906、COUNTS lib 542→548 / selftest 275→279，注释补 R74 +6 lib/+4 selftest" },
+  { round = "R57", why = "测试总数快照 896/542/79/275 → 906/548/79/279（A 族精确相等断言同步）" },
+  { round = "R64b", why = "BASELINE lib 542→548、selftest 275→279" },
+  { round = "R67", why = "D 族 gate 全树期望 PASS 896→906" },
+  { round = "R70b", why = "D1/D2 计数快照 906/548/79/279 与 R74 加 6 条注释" },
+  { round = "R71", why = "D7/D8 计数快照 906/548/79/279 与 R74 加 6 条注释" },
+  { round = "R73", why = "meta amendments 追加 +9 lib 与 touched R70b 不存在的 +12 注释更正；test.py G1/G2 计数快照同步 906/548/79/279" },
+]
+
+note = """
+为什么认定同类：R74 是 R73 评审报告（/tmp/r73_eval/evidence/REPORT.md，issue #12 的后续）列出的 P2-1（is_def 未覆盖 DEFINITION_TAGS 全集与 symbol）、P2-2（W7 文档口径）与 P3（groups.rs 前导零、R73 meta 更正、R73/test.py 同步、meta/DB 一致）的修复轮；不新增功能。
+根因（已证）：`walk.rs` 的 `is_def` 只匹配 4 个标签，`<filter>`/`linearGradient`/`radialGradient`/`<symbol>` 自身 font-size 在 position/none 下被缩放 24；且 R73 的 body 门控让 verbatim 定义体（viewBox pattern/marker/symbol、objectBoundingBox mask/clipPath/gradient、markerUnits=strokeWidth）在 xy 下也二次缩放到 24（d1render oracle 差 5502/428/1660/13 px）；`groups.rs` 接受前导零 `svg_grid-panel01` 为产物；`warnings.md` W7 只写缩放策略；R73 meta 把 +9 lib 写成 8 且 touched R70b 写不存在的 +12 注释。
+怎么修：见 family A–C；`domains.rs` 新 `definition_body_is_verbatim` 按 `body_is_verbatim` + obb mask/clipPath + strokeWidth marker 判定；`walk.rs` `text_policy` 对 verbatim 定义体强制 `ScalePolicy::None`；`groups.rs` 数字首字节 `1..=9`；文档/tests/证据/旧证据计数快照同步；未改 PROGRESS.md/ARCHITECTURE.md（Arranger 负责）；docs/nh-figure 未改。
+变异：M1 `walk.rs` `is_def` 回退 4 标签 → `transform::tests_r74::definition_tags_and_symbol_own_font_size_follow_body_policy` + `compose::r74::definition_tags_own_font_size_attr_and_style_follow_body_policy` 红；M2 `defs.rs` 去 `filter`（数组改 6）→ 同上两项红；M3 `walk.rs` 去 `symbol` → 同上两项红；M4 `groups.rs` 回退数字检查 → `groups::r74_tests::leading_zero_grid_ids_are_not_wrappers` + `compose::r74::leading_zero_grid_ids_are_not_reused_as_wrappers` 红；M5 `domains.rs` 禁用 `body_is_verbatim` → `transform::tests_r74::verbatim_bodies_keep_own_font_size_under_x_and_y_too` + `definition_tags_and_symbol_own_font_size_follow_body_policy` + `compose::r74::verbatim_body_own_font_size_stays_12_under_xy` + `compose::r74::definition_tags_own_font_size_attr_and_style_follow_body_policy` 红。
+旧证据主树：`bash docs/PITFALLS/round-data/R49/run_old_evidence.sh` 40/74 绿（R3–R14、R19、R20、R21、R25、R28–R35、R38、R40、R41、R44–R46、R48、R49、R52、R53、R55、R57、R70、R71、R72、R73、R74）；MISSING R62b/R64b/R66b/R70b 为 runner 双前缀路径既有问题（R70b 直跑 63/0）；其余红为 /tmp 重置后 pre-fix 二进制缺失（R63–R69 rc=2、R50/R51/R54/R56/R58–R62）或 install.sh/skill/README/install.ps1 预存环境红（R15–R18、R22–R24、R26、R36/R37/R39/R42/R43/R47），R19 在顶层已绿。
+未做项：未改 PROGRESS.md/ARCHITECTURE.md（Arranger）；docs/nh-figure 只读未改；R18 install.sh dry-run 预存红未修（范围外）；R73 的 R72 证据 P3-2 等旧问题不在本轮范围。
+"""
+
+how_to_run = """
+cd <repo> && python3 docs/PITFALLS/round-data/R74/test.py                                      # rc=0（48 checks）
+SVG_GRID_BIN=/tmp/r73_pin_bin/svg_grid python3 docs/PITFALLS/round-data/R74/test.py            # 有牙 rc=1（24/24 fail）
+SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R74/test.py                               # 缺二进制 rc=2
+bash docs/PITFALLS/round-data/R49/run_old_evidence.sh [R...]                                  # 旧证据逐轮顶层跑（ran.txt 由脚本写）
+"""
+
+amendments = []

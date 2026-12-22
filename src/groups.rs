@@ -4,12 +4,16 @@
 //! the `--labels` `<text>`. N is 1-based; cell N follows grid-slot order
 //! (spacers occupy a number), panel N counts real panels (spacers skipped), and
 //! labels N counts the labels actually produced (`""` entries have no `<text>`).
+//! R74 tightens N to `[1-9][0-9]*`: leading zeros (`svg_grid-panel01`,
+//! `svg_grid-panel0`) are NOT wrapper ids (a `0` is not a 1-based slot number).
 
 use crate::dom;
 
 /// True when the subtree carries an svg_grid wrapper: an anchored
 /// `id="svg_grid-(panel|cell|labels)<digits>"`, or the already-namespaced
-/// `…-svg_grid-(panel|cell|labels)<digits>` form from an earlier composition.
+/// `…-svg_grid-(panel|cell|labels)<digits>` form from an earlier composition
+/// (the namespaced form is intentionally accepted: `X-svg_grid-labels3` stays
+/// a product, resolved by the last `-svg_grid-` separator via `rsplit_once`).
 /// The key is the exact wrapper grammar per `INSTRUCTIONS.md`; an unanchored
 /// prefix/substring match would mistake ordinary ids such as `foo-svg_grid-cell`
 /// or `svg_grid-decor` for a product and skip wrapping (R73 P3-1).
@@ -22,7 +26,9 @@ pub(crate) fn has_svg_grid_groups(root: &dom::Element) -> bool {
         else {
             return false;
         };
-        !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+        // N is 1-based with no leading zero: `[1-9][0-9]*` (R74).
+        let mut bytes = digits.bytes();
+        matches!(bytes.next(), Some(b'1'..=b'9')) && bytes.all(|byte| byte.is_ascii_digit())
     }
 
     fn is_grid_id(id: &str) -> bool {
@@ -145,6 +151,48 @@ mod tests {
             "svg-grid-cell0-svg_grid-cellx",
         ] {
             assert!(!has_svg_grid_groups(&root(id)), "{id} is not a wrapper");
+        }
+    }
+}
+
+#[cfg(test)]
+mod r74_tests {
+    use super::*;
+    use crate::dom;
+
+    fn root(id: &str) -> dom::Element {
+        dom::parse(&format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg"><g id="{id}"><rect width="10" height="10"/></g></svg>"##
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn leading_zero_grid_ids_are_not_wrappers() {
+        // R74: N is `[1-9][0-9]*`; a leading zero or bare `0` is not a 1-based
+        // slot number, so it is ordinary input (wrapped + namespaced).
+        for id in [
+            "svg_grid-panel0",
+            "svg_grid-panel01",
+            "svg_grid-cell00",
+            "svg_grid-cell0",
+            "svg_grid-labels0",
+            "x-svg_grid-labels03",
+            "svg-grid-cell0-svg_grid-panel01",
+        ] {
+            assert!(!has_svg_grid_groups(&root(id)), "{id} is not a wrapper");
+        }
+        // Namespaced form (`X-svg_grid-labels3`) stays intentionally accepted by
+        // the `rsplit_once("-svg_grid-")` rule; `panel1` is a normal wrapper.
+        for id in [
+            "svg_grid-panel1",
+            "svg_grid-cell10",
+            "svg_grid-labels3",
+            "x-svg_grid-labels3",
+            "X-svg_grid-panel2",
+            "svg-grid-cell0-svg_grid-panel1",
+        ] {
+            assert!(has_svg_grid_groups(&root(id)), "{id} is a wrapper");
         }
     }
 }

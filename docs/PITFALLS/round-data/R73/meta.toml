@@ -61,4 +61,7 @@ SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R73/test.py                 
 bash docs/PITFALLS/round-data/R49/run_old_evidence.sh [R...]                                  # 旧证据逐轮顶层跑（ran.txt 由脚本写）
 """
 
-amendments = []
+amendments = [
+  "R74 追加更正（不改上面旧字段）：family 第 14 行「`src/transform/tests_r73.rs` 8 条 lib 单测」应为 +9 lib 单测（tests_r73.rs 8 条 + `src/groups.rs` 1 条）；总数 883→896 = 542 lib + 79 main + 275 selftest 不变（542 = 533 + 9）。",
+  "R74 追加更正：touched 的 `R70b` 一行「与 R73 +12 注释」不实——R73 在 `R70b/test.py` 实际改的是 D1/D2 计数快照为 896/542/79/275 与注释 `R73 加 9 条`，不存在「+12 注释」；R70b 的对应断言（`\"R73 加 9 条\" in r19`）与 R73 代码一致。",
+]

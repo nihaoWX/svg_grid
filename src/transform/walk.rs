@@ -6,7 +6,9 @@
 
 use super::defs::{self, DefsPlan};
 use super::dispatch::rewrite_primitive;
-use super::domains::{marker_body_is_verbatim, symbol_body_is_verbatim, Slot};
+use super::domains::{
+    definition_body_is_verbatim, marker_body_is_verbatim, symbol_body_is_verbatim, Slot,
+};
 use super::filters;
 use super::links::IdIndex;
 use super::patterns::{pattern_body_is_verbatim, PatternIndex};
@@ -149,26 +151,23 @@ pub(super) fn transform_element(
     // overshoot where `mask`/`clipPath` bodies were still doubled under
     // `position`). Both the attribute and an inline `style="font-size: 12px"` are
     // rewritten.
-    // R73 P1-1: a definition element's **own** inherited `font-size` (and inline
-    // style) is part of the definition body too, so it follows the same
-    // `body_policy` gate as its children (a `position`/`none` host keeps
-    // `<mask>/<clipPath>/<pattern>/<marker font-size="12">` at 12; the R72 gate
-    // only flipped `body` after entering the children). `in_defs` is deliberately
-    // NOT included: a plain `<g font-size="12">` in `<defs>` is a `<use>` target
-    // and still scales with the referencing panel (R72 family A4).
-    let is_def = body
-        || matches!(
-            element.name.as_str(),
-            "mask" | "clipPath" | "pattern" | "marker"
-        );
-    let text_policy = if is_def {
+    // R73 P1-1 / R74 P2-1: every `defs::DEFINITION_TAGS` tag + `<symbol>` follows
+    // the body gate (R74 widened the R73 four-tag match). `in_defs` is NOT
+    // included: a plain `<g font-size="12">` in `<defs>` still scales with the
+    // referencing panel (R72 family A4).
+    let is_def = body || defs::is_definition(element) || element.name == "symbol";
+    // R74: verbatim bodies keep their own units (see
+    // `domains::definition_body_is_verbatim`); other definitions follow `body_policy`.
+    let verbatim_body =
+        is_def && definition_body_is_verbatim(element, context.patterns, context.links);
+    let text_policy = if verbatim_body {
+        ScalePolicy::None
+    } else if is_def {
         body_policy(policy).unwrap_or(ScalePolicy::None)
     } else {
         policy
     };
-    // R73 P2-1: a `None` policy still scans the text lengths for non-finite
-    // values and records W7 (the value is kept verbatim, never rewritten), so
-    // position/none definition bodies speak exactly like the pre-R72 base.
+    // R73 P2-1: a `None` policy still scans text lengths and records W7.
     if matches!(element.name.as_str(), "text" | "tspan") {
         rewrite_text_lengths(
             element,
