@@ -155,6 +155,9 @@ fn explicit_one_and_four_value_percentages_follow_the_axis() {
 
 #[test]
 fn bare_plot_margin_means_the_default_and_keeps_the_letter_band() {
+    if !fonts_available() {
+        return;
+    }
     let input = write_one("bare");
     let base = vec![
         "--input".to_string(),

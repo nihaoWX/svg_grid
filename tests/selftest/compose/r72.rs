@@ -141,6 +141,9 @@ fn absolute_units_css_comment_and_inherited_g_font_size() {
 
 #[test]
 fn output_has_three_svg_grid_group_layers_with_spacers_and_empty_labels() {
+    if !fonts_available() {
+        return;
+    }
     let a = write_panel(
         "r72_group_a.svg",
         r##"<g data-scale="xy"><rect x="10" y="10" width="40" height="30" fill="#3366cc"/></g>"##,
@@ -188,6 +191,9 @@ fn output_has_three_svg_grid_group_layers_with_spacers_and_empty_labels() {
 
 #[test]
 fn composite_product_reused_without_extra_wrapper_and_ids_unique() {
+    if !fonts_available() {
+        return;
+    }
     let a = write_panel(
         "r72_reuse_a.svg",
         r##"<g data-scale="xy"><rect x="10" y="10" width="40" height="30" fill="#3366cc"/></g>"##,
