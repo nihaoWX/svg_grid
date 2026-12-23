@@ -20,8 +20,8 @@ Families
      stale four-tag `is_def` assertion; R73/meta.toml amendments record +9 lib
      and the non-existent "+12 注释"; R70b/test.py snapshot consistent (906,
      `R73 加 9 条`, `R74 加 6 条`).
-  D  counts/docs/sizes: cargo test only increased (>=906 = 548 lib + 79 bins +
-     279 selftest); R19 snapshot 906/548/79/279; src and docs <=20000 B;
+  D  counts/docs/sizes: cargo test only increased (>=919 = 558 lib + 79 bins +
+     282 selftest); R19 snapshot 919/558/79/282; src and docs <=20000 B;
      guide mirror diff empty; no tautological assertions in R74 evidence.
   T  teeth against pinned pre-R74 binary `/tmp/r73_pin_bin/svg_grid` (R73
      132fe67): pin scales `<filter>`/`<symbol viewBox>` own font-size 12->24
@@ -171,7 +171,14 @@ def family_a():
     for idx, (tag, tmpl, child, apply, xy_want, verbatim) in enumerate(specs):
         ok = True; detail = []
         for policy in ("position", "none", "xy"):
-            want = xy_want if policy == "xy" else "12"
+            # R75 P2-1: a symbol without a viewBox follows the panel policy like
+            # its child text, so its own font-size is 24 under position too.
+            if policy == "xy":
+                want = xy_want
+            elif policy == "position" and tag == "symbol" and not verbatim:
+                want = "24"
+            else:
+                want = "12"
             for kind, attr_txt, want_val in (("attr", 'font-size="12"', want),
                                              ("style", 'style="font-size: 12px"', "font-size: %spx" % want)):
                 open_tag = tmpl % attr_txt
@@ -183,7 +190,7 @@ def family_a():
                 got = attr(el, "font-size" if kind == "attr" else "style")
                 if not (r.returncode == 0 and got == want_val):
                     ok = False; detail.append((policy, kind, want_val, got, r.stderr[:80]))
-        check(ok, "A/%s %s own %s follows body policy (position/none 12, xy %s)" % (
+        check(ok, "A/%s %s own %s follows body policy (pos/none 12, xy %s; no-viewBox symbol pos 24)" % (
             tag, "verbatim" if verbatim else "user-space", "attr/style", xy_want), detail)
 
     # d1render oracle: filter, symbol viewBox, viewBox pattern.
@@ -318,12 +325,12 @@ def family_c():
           "C5 R73 meta amendment corrects non-existent '+12 注释' (actual R73 加 9 条)", "")
     r73test = (ROOT / "docs/PITFALLS/round-data/R73/test.py").read_text()
     check("mask\" | \"clipPath\" | \"pattern\" | \"marker" not in r73test
-          and "nlib >= 548" in r73test and "906" in r73test,
-          "C6 R73 evidence has no stale four-tag is_def assertion; count snapshot 906", "")
+          and "nlib >= 558" in r73test and "919" in r73test,
+          "C6 R73 evidence has no stale four-tag is_def assertion; count snapshot 919", "")
     r70b = (ROOT / "docs/PITFALLS/round-data/R70b/test.py").read_text()
     check('"R73 加 9 条" in r19' in r70b and '"R74 加 6 条" in r19' in r70b
-          and '"unittests src/lib.rs": 548' in r70b,
-          "C7 R70b D1 snapshot consistent with 906/548 and R73/R74 notes", "")
+          and '"unittests src/lib.rs": 558' in r70b,
+          "C7 R70b D1 snapshot consistent with 919/558 and R73/R74 notes", "")
 
 # ── D: counts/docs/sizes ─────────────────────────────────────────────────────
 def family_d():
@@ -333,12 +340,12 @@ def family_d():
     nlib = len([l for l in lib.stdout.splitlines() if l.endswith(": test")])
     nsel = len([l for l in sel.stdout.splitlines() if l.endswith(": test")])
     nbin = len([l for l in bins.stdout.splitlines() if l.endswith(": test")])
-    check(nlib >= 548 and nsel >= 279 and nbin >= 79 and nlib + nbin + nsel >= 906,
+    check(nlib >= 558 and nsel >= 282 and nbin >= 79 and nlib + nbin + nsel >= 919,
           "D1 cargo test count only increased (lib=%d bins=%d selftest=%d, total=%d)" % (nlib, nbin, nsel, nlib+nbin+nsel))
     r19 = (ROOT / "docs/PITFALLS/round-data/R19/test.py").read_text()
-    check(re.search(r"^BASELINE = 906\b", r19, re.M) is not None and '"unittests src/lib.rs": 548' in r19
-          and '"unittests src/main.rs": 79' in r19 and '"tests/selftest/main.rs": 279' in r19,
-          "D2 R19 snapshot updated to 906/548/79/279")
+    check(re.search(r"^BASELINE = 919\b", r19, re.M) is not None and '"unittests src/lib.rs": 558' in r19
+          and '"unittests src/main.rs": 79' in r19 and '"tests/selftest/main.rs": 282' in r19,
+          "D2 R19 snapshot updated to 919/558/79/282")
     big = [(str(p.relative_to(ROOT)), p.stat().st_size) for p in (ROOT / "src").rglob("*.rs") if p.stat().st_size > 20000]
     check(not big, "D3 all src/*.rs <= 20000 B", big)
     docs = [(rel, (ROOT / rel).stat().st_size) for rel in

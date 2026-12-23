@@ -53,4 +53,7 @@ SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R74/test.py                 
 bash docs/PITFALLS/round-data/R49/run_old_evidence.sh [R...]                                  # 旧证据逐轮顶层跑（ran.txt 由脚本写）
 """
 
-amendments = []
+amendments = [
+  "R75 追加更正：R74 的 A 族期望把无 viewBox `<symbol>` 在 position 下的自身 `font-size` 钉成 12（错误：symbol 自身 12、有自有字号子 text 24、无自有字号子 text 继承 12，自相矛盾；d1render oracle 用 `transform=\"scale(2)\"` 为 24，pin 0/0）。R75 已改 `R74/test.py` A 族该行为 24；`src/transform/tests_r74.rs` 的 Case 增 position 列，无 viewBox symbol 的 position 期望改 24。",
+  "R75 追加说明：R19 的 R18 嵌套 2 FAIL（install.sh --dry-run 只装一个二进制等）是预存环境红，R18 直接运行同 2 FAIL，R73 meta 已记；非本轮引入。",
+]

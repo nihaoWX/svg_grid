@@ -1,0 +1,58 @@
+id = "R75"
+date = "2026-12-23"
+verdict = "修复"
+
+family = [
+  "A（R74 评审 P2-1）：`src/transform/walk.rs:157-159` `is_def` 改为 `body || defs::is_definition(element) || (element.name == \"symbol\" && symbol_body_is_verbatim(element))`，无 viewBox `<symbol>` 不再进 `body_policy` 门控：position/xy 下自身 `font-size`/继承值与子文本（含嵌套 `<g font-size>`）一致 24、none 12；有 viewBox symbol 仍 verbatim 12。`src/transform/tests_r74.rs` Case 增 `position` 列（无 viewBox symbol=24）、`docs/PITFALLS/round-data/R74/test.py` A 族同步该期望；新增 `src/transform/tests_r75.rs` 5 条 lib 单测 + `tests/selftest/compose/r75.rs` 3 条 selftest 钉住。d1render/cairosvg oracle（源加 `transform=\"scale(2)\"`）：symbol 无 viewBox 默认继承 new 0/0 ink 91（cairo 114）；`/tmp/r74_before_bin/svg_grid` 自身 fs=12 但子 text 已缩，d1 xor (127,255) ink 23（cairo 184/255 ink 30）；自有 fs 子 text / 嵌套 g 的 d1/cairo 均 0/0（属性 12 vs 24 由断言钉）。",
+  "B（R74 评审 P2-2，选 ②）：`src/transform/text.rs:195-219` 新增 `scan_verbatim_body_text(element, index, passthroughs)`：对 walk 提前 return 的 verbatim 定义体（viewBox pattern/marker/symbol、objectBoundingBox mask/clipPath、markerUnits 非 userSpaceOnUse 或非法值、position/none 下 user-space 定义体）扫描子 `<text>/<tspan>` 非有限 `font-size`/`textLength`（属性与 inline style）记录 W7，值原样不改；`walk.rs:122-127` 及 pattern/marker/mask-obb/clipPath-obb/filter/gradient/symbol 各 early-return 前调用。实测 pat_vb(xy)/mask_obb(position)/clip_obb(position)/pat_us_pos(position) new 报 `2 attributes could not be rewritten, kept verbatim: input #0 <text font-size> \"nan\"; input #0 <text textLength> \"inf\"` rc=0，值为 nan/inf，输出字节与 pre-R75 完全相同，d1render 像素 0/0；用户空间 verbatim body 内 inline `style=\"font-size: nan\"` 报 `style token \"nan\" kept verbatim: not finite`；有限值 12 静默保留；viewBox symbol 内 text 非有限 new 与 pre-R75 均报（既有行为）。`ARCHITECTURE/warnings.md:79` W7 行补 verbatim 定义体扫描口径（R75）。",
+  "C（R74 评审 P3）：`src/transform/domains.rs:251-421` 新增 5 条 `definition_body_is_verbatim_*` 直接单测（viewBox pattern/symbol/markerUnits；obb mask/clipPath；gradient 默认/filter；非法 viewBox 回落；user-space pattern/marker），文件 19851 B；`ARCHITECTURE/layout.md:82` §4 同步 R74 口径（7 标签 + symbol、verbatim 12、user-space body_policy，R75 无 viewBox symbol）；`ARCHITECTURE/tag-protocol.md:19` 补 `markerUnits` 非法值回落 strokeWidth、无 viewBox symbol、`<symbol>` 在 `<defs>` 外按所在位置继承策略（实测 defs 外/根下 `<g data-scale=position><use>` 保持 12，`<g data-scale=position>` 内 symbol 24）；`R74/meta.toml` 追加两条 amendments（A 族 symbol position 改 24；R19 的 R18 嵌套 2 FAIL 预存环境红）；`R74/test.py` C6 字符串匹配保留并在此写明未改真实解析。",
+  "D（计数/旧证据快照）：R19 BASELINE 906→919、COUNTS lib 548→558 / selftest 279→282、注释 `R75 加 10 条`（tests_r75.rs 5 + domains.rs 5 lib、compose/r75.rs 3 selftest）；R57/R64b/R67/R70b/R71/R73 计数快照同步 919/558/79/282；R74/test.py A 族与 D 族、R74/meta amendments 同步；R19 的 R18 嵌套预存环境红照登不改。",
+  "测试与证据：新增 `src/transform/tests_r75.rs` 5 条 lib 单测、`src/transform/domains.rs` 5 条直接单测、`tests/selftest/compose/r75.rs` 3 条 selftest；lib 548→558、main 79、selftest 279→282、总数 906→919。新增 `docs/PITFALLS/round-data/R75/{test.py,meta.toml}`（A/B/C/D/T 五族 + 四列表）：默认 56 pass/0 fail rc=0；`SVG_GRID_BIN=/tmp/r74_before_bin/svg_grid` 有牙 rc=1；`SVG_GRID_BIN=/nope` rc=2。",
+  "验证：fmt/clippy `-D warnings` 绿；`cargo test --offline` 919 = 558 + 79 + 282 全绿（只增不减）；doctor 57 pass/0 fail/1 skip；`./scripts/install-from-source.sh` 后 `sha256sum target/release/svg_grid ~/.local/bin/svg_grid` 一致 `58ba440aa513840b2aae107a0f6ddec0b5aaf3b487ac7155c525f0abe6eafba6`；237 corpus convert 235 字节相同 + 2 mathtext 双方 rc=1（既有）；58 fixtures plot-grid 与 `--plan` 对 `/tmp/r72_before_bin/svg_grid` 一致；旧证据顶层结果见下；变异 4 条实跑红名见下；R8/R9 全绿。",
+]
+
+closures = [
+  { finding = "R75-F1", tier = "代码" },
+  { finding = "R75-F2", tier = "代码" },
+  { finding = "R75-F3", tier = "代码" },
+  { finding = "R75-F4", tier = "代码" },
+  { finding = "R75-F5", tier = "文档" },
+  { finding = "R75-F6", tier = "文档" },
+  { finding = "R75-F7", tier = "文档" },
+  { finding = "R75-F8", tier = "检查" },
+  { finding = "R75-F9", tier = "检查" },
+]
+
+run_before = [
+  "R3", "R4", "R5", "R6", "R7", "R10", "R11", "R25", "R28", "R29", "R30", "R31",
+  "R32", "R33", "R34", "R35", "R38", "R40", "R41", "R44", "R45", "R46", "R48",
+  "R49", "R53", "R55", "R57", "R70", "R71", "R72", "R73", "R74",
+]
+
+touched = [
+  { round = "R19", why = "BASELINE 906→919、COUNTS lib 548→558 / selftest 279→282，注释补 R75 +10 lib/+3 selftest" },
+  { round = "R57", why = "测试总数快照 906/548/79/279 → 919/558/79/282（A 族精确相等断言同步）" },
+  { round = "R64b", why = "BASELINE lib 548→558、selftest 279→282" },
+  { round = "R67", why = "D 族 gate 全树期望 PASS 906→919" },
+  { round = "R70b", why = "D1/D2 计数快照 919/558/79/282 与 R75 加 10 条注释" },
+  { round = "R71", why = "D7/D8 计数快照 919/558/79/282 与 R75 加 10 条注释" },
+  { round = "R73", why = "G1/G2 计数快照 919/558/79/282 同步（仅期望值，断言语义不变）" },
+  { round = "R74", why = "A 族无 viewBox symbol position 期望 12→24；meta 追加两条 R75 amendments（只增）；D1/D2 计数快照 919/558/79/282 与 C6/C7 文本同步" },
+]
+
+note = """
+为什么认定同类：R75 是 R74 评审报告（/tmp/r74_eval/evidence/REPORT.md，issue #13 的后续）列出的 P2-1（无 viewBox `<symbol>` position 字号自相矛盾，R74 新引入）、P2-2（warnings.md W7 口径对 verbatim 定义体不成立）与 P3（domains 直接单测、layout/tag-protocol 同步、R74 meta amend、C6 弱断言说明）的修复轮；不新增功能。
+根因（已证）：R74 `walk.rs:158` `is_def` 无条件含 `<symbol>`，无 viewBox symbol 的 `definition_body_is_verbatim=false` 仍走 `body_policy(Position)=None`，symbol 自身 fs 保持 12 而体内无自有字号 text 继承 12、有自有字号 text 走 `policy=Position` 缩 24；d1render oracle（源 `transform=\"scale(2)\"`）pin 0/0、R74 before xor 127/255 ink 23。P2-2：verbatim 定义体（viewBox pattern、obb mask/clipPath、strokeWidth marker 等）在 pattern/marker/mask-obb/clipPath-obb/symbol 分支提前 return 不递归，子 text 不进 `rewrite_text_lengths`，非有限值丢 W7（new/pin/base 静默）；`warnings.md:79` 写「含定义体 text 在 position/none 仍扫描并报 W7」未限定 user-space。
+怎么修：见 family A–C；`walk.rs` is_def 仅 valid viewBox symbol 留定义体门控；`text.rs` 新 `scan_verbatim_body_text` 在 early-return 前只扫不写（字节/像素不变、仅 W7）；P3 补 5 条 domains 单测与文档/旧证据计数同步；未改 PROGRESS.md/ARCHITECTURE.md（Arranger 负责）；docs/nh-figure 只读未改。
+变异（实跑后已恢复原码）：M1 `walk.rs` 回退 `|| element.name == \"symbol\"` → lib `transform::tests_r75::symbol_without_viewbox_scales_own_and_child_font_size_under_position`、`transform::tests_r74::definition_tags_and_symbol_own_font_size_follow_body_policy`、selftest `compose::r75::symbol_without_viewbox_scales_own_and_child_text_like_the_panel` 红；M2 `domains.rs` marker 分支改 false → lib `definition_body_is_verbatim_viewbox_pattern_and_symbol_and_marker_units`、`definition_body_is_verbatim_invalid_view_box_falls_back_to_user_space`、`tests_r73::owner_definition_scales_mask_and_marker_only_for_user_space`、`tests_r74::definition_tags_and_symbol_own_font_size_follow_body_policy` 红；M3 `domains.rs` obb mask/clipPath 分支改 false → lib `definition_body_is_verbatim_obb_mask_and_clip_path_only`、`tests_r74::definition_tags_and_symbol_own_font_size_follow_body_policy` 红；M4 `text.rs` `scan_verbatim_body_text` 改空体 → lib `tests_r75::verbatim_definition_bodies_still_warn_w7_for_non_finite_text_values`、`verbatim_definition_body_style_nan_still_warns_and_stays_verbatim`、selftest `compose::r75::verbatim_definition_body_text_w7_is_reported_and_values_kept` 红。
+四列数值（R75 证据打印；before=`/tmp/r74_before_bin/svg_grid` R74 6e0dbfa；oracle=源图 `transform=\"scale(2)\"` 渲染）：symbol 无 viewBox 默认继承 position：before d1 xor (127,255) ink 23 / cairo (184,255) ink 30；after d1 0/0 ink 91 / cairo 0/0 ink 114（oracle ink 91/114）。自有 fs 子 text 与嵌套 `<g font-size=12>`：before d1 0/0 ink 91 / cairo 0/0 ink 114；after d1 0/0 ink 91 / cairo 0/0 ink 114（属性 before 12→after 24）。W7 pat_vb(xy)/mask_obb(position)：before stderr 静默 / after 报 2 attributes W7；new vs before d1 像素 0/0，输出字节相同（pat_vb ink 5517，mask_obb 0）。
+旧证据顶层（`bash docs/PITFALLS/round-data/R49/run_old_evidence.sh`，全量 75 轮 41 OK / 34 FAIL）：R3–R11、R13–R14、R19–R21、R25、R28–R35、R38、R40–R41、R44–R46、R48–R49、R52–R53、R55、R57、R70–R75 全绿；R15–R18、R22–R24、R26 红为既有环境红（R15/R16/R17 缺面板/旧路径、R18 install.sh --dry-run 只装一个二进制、R22 缺 /tmp/r22*/.commandcode、R23 工具目录 install.ps1、R24/R26 嵌套旧轮、R36 缺 /tmp/d5c_eval/panel.svg、R37/R39/R42/R43/R47/R50/R51/R54/R56 缺 pre-fix 二进制或既有断言、R58–R69 rc=1/2 缺 /tmp/r5x..r6x 基线/mathtext 预存，与 R74 已知集合一致，非本轮引入）；R62b/R64b/R66b/R70b 的 MISSING 为 runner 既有（路径里叠了 docs/PITFALLS/round-data/ 两次）；收口 commit 只向 ran.txt 追加 `R75 OK`（保留旧 65 行基线），全量 run 的日志在 /tmp/r75_old_full.log。
+未做项：未改 PROGRESS.md/ARCHITECTURE.md（Arranger）；docs/nh-figure 只读；R74/test.py C6（R73 证据计数快照子串匹配）保留字符串匹配未改真实解析（可选，written）；filter 子树内嵌 `<text>` 未定义契约只登记在观察（R74 报告 P3-5 同族，未阻塞，未改）；R18 install.sh 预存红未修（范围外）。
+"""
+
+how_to_run = """
+cd <repo> && python3 docs/PITFALLS/round-data/R75/test.py                                      # rc=0（56 checks）
+SVG_GRID_BIN=/tmp/r74_before_bin/svg_grid python3 docs/PITFALLS/round-data/R75/test.py         # 有牙 rc=1
+SVG_GRID_BIN=/nope python3 docs/PITFALLS/round-data/R75/test.py                               # 缺二进制 rc=2
+bash docs/PITFALLS/round-data/R49/run_old_evidence.sh [R...]                                  # 旧证据逐轮顶层跑（ran.txt 由脚本写）
+"""

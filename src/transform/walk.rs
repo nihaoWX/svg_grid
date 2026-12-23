@@ -13,7 +13,7 @@ use super::filters;
 use super::links::IdIndex;
 use super::patterns::{pattern_body_is_verbatim, PatternIndex};
 use super::primitives::rewrite_marker_box;
-use super::text::{rewrite_inherited_font_size, rewrite_text_lengths};
+use super::text::{rewrite_inherited_font_size, rewrite_text_lengths, scan_verbatim_body_text};
 use super::units::{marker_units_are_user_space, units_of, Units};
 use super::ScalePolicy;
 use crate::dom::{Element, Node};
@@ -22,10 +22,7 @@ use crate::geom::Rect;
 use crate::warnings::Passthroughs;
 
 /// The user space a definition body is drawn in, once its box has been mapped:
-/// bodies are placed relative to their own box, so they scale but never translate.
-///
-/// `None` means "leave the body verbatim": `data-scale="position"` never changes a
-/// size, and `data-scale="none"` never scales one (round-data/R46).
+/// bodies scale relative to their own box, never translate. `None` = leave verbatim.
 fn body_policy(policy: ScalePolicy) -> Option<ScalePolicy> {
     match policy {
         ScalePolicy::Xy => Some(ScalePolicy::Scale),
@@ -123,7 +120,10 @@ pub(super) fn transform_element(
     let reference_only = in_defs || body;
     let slot = context.defs.slot_of(element, reference_only);
     if slot.is_some_and(Slot::is_verbatim) && defs::is_definition(element) {
-        return Ok(());
+        return {
+            scan_verbatim_body_text(element, context.index, passthroughs);
+            Ok(())
+        };
     }
     let policy = match slot {
         Some(Slot::UserSpace(policy)) => policy,
@@ -151,11 +151,12 @@ pub(super) fn transform_element(
     // overshoot where `mask`/`clipPath` bodies were still doubled under
     // `position`). Both the attribute and an inline `style="font-size: 12px"` are
     // rewritten.
-    // R73 P1-1 / R74 P2-1: every `defs::DEFINITION_TAGS` tag + `<symbol>` follows
-    // the body gate (R74 widened the R73 four-tag match). `in_defs` is NOT
-    // included: a plain `<g font-size="12">` in `<defs>` still scales with the
-    // referencing panel (R72 family A4).
-    let is_def = body || defs::is_definition(element) || element.name == "symbol";
+    // R73/R74: DEFINITION_TAGS + viewBox `<symbol>` follow the body gate; `in_defs`
+    // is not gated (R72 A4). R75 P2-1: a symbol without a valid viewBox is drawn in
+    // instance user space, so it follows `policy` like a panel.
+    let is_def = body
+        || defs::is_definition(element)
+        || (element.name == "symbol" && symbol_body_is_verbatim(element));
     // R74: verbatim bodies keep their own units (see
     // `domains::definition_body_is_verbatim`); other definitions follow `body_policy`.
     let verbatim_body =
@@ -191,47 +192,24 @@ pub(super) fn transform_element(
         );
     }
 
-    // A `<pattern>` body is **tile local** in both renderers: the tile box
-    // (`x/y/width/height`, rewritten above) is mapped into the cell, but the body's
-    // numbers are placed relative to the tile origin. Translating the body by the
-    // panel offset as well would move it out of its own tile window, and the fill
-    // disappears with no error at all (measured: ink 9600 -> 0 under both resvg and
-    // cairosvg, round-data/R38).
-    //
-    // What the body's numbers *mean* depends on `patternContentUnits` and on
-    // whether the pattern has a `viewBox` — both inherited along `href`, see
-    // [`patterns::pattern_body_is_verbatim`]:
-    //
-    // * neither (the default `userSpaceOnUse`) — user units of the tile, so they
-    //   scale with the panel but keep the tile's own origin (`Scale`);
-    // * `objectBoundingBox` — fractions of the **referencing element's bbox**, and
-    //   that box already scales with the panel. Multiplying the fractions by
-    //   `(sx, sy)` on top of that is a double scaling: the motif shrinks/expands
-    //   and the output stops matching the source (measured at s=0.5: ink 4 vs 16,
-    //   xor 16 md 255; the base commit rendered xor 0 — round-data/R39);
-    // * a valid `viewBox` — the body lives in viewBox units and the viewBox→tile
-    //   mapping already follows the panel, so scaling the numbers again is the same
-    //   mistake (measured at s=2: `2 2 6 6` became `4 4 12 12`, xor 1792 —
-    //   round-data/R40).
-    //
-    // In both of the latter cases the body is left verbatim, without recursion. A
-    // chain the composer cannot resolve is treated the same way (fail safe: never
-    // *add* a scaling the renderer did not ask for).
-    //
-    // `patternTransform` is **not** tile relative: the renderer composes it in the
-    // user space of the referencing element, after the tile's own box mapping, so
-    // it has to be conjugated through the panel scale like every other coordinate
-    // (`dispatch::rewrite_paint_transform`, round-data/R55). The earlier comment
-    // here claimed the opposite and that a rewrite would have to *accumulate*;
-    // both are wrong — measured, nested patterns each need exactly their own
-    // single conjugation, and accumulating double-scales the inner one. The
-    // attribute is rewritten in `rewrite_primitive` before this branch runs.
+    // A `<pattern>` body is tile local (R38): numbers are relative to the tile
+    // origin. `patternContentUnits`/viewBox (inherited along `href`, see
+    // `pattern_body_is_verbatim`) decide what they mean: user units scale without
+    // translating (`Scale`); objectBoundingBox fractions (R39) and viewBox units
+    // (R40) are already mapped, so the body stays verbatim without recursion.
+    // `patternTransform` was conjugated in `rewrite_primitive` (R55).
     if element.name == "pattern" {
         if pattern_body_is_verbatim(element, context.patterns) {
-            return Ok(());
+            return {
+                scan_verbatim_body_text(element, context.index, passthroughs);
+                Ok(())
+            };
         }
         let Some(body) = body_policy(policy) else {
-            return Ok(());
+            return {
+                scan_verbatim_body_text(element, context.index, passthroughs);
+                Ok(())
+            };
         };
         for child in &mut element.children {
             if let Node::Element(child) = child {
@@ -262,10 +240,16 @@ pub(super) fn transform_element(
     // a 24.8-unit box, xor 747). Only the viewport and `refX`/`refY` scale then.
     if element.name == "marker" {
         if !marker_units_are_user_space(element) {
-            return Ok(());
+            return {
+                scan_verbatim_body_text(element, context.index, passthroughs);
+                Ok(())
+            };
         }
         let Some(body) = body_policy(policy) else {
-            return Ok(());
+            return {
+                scan_verbatim_body_text(element, context.index, passthroughs);
+                Ok(())
+            };
         };
         rewrite_marker_box(
             element,
@@ -276,7 +260,10 @@ pub(super) fn transform_element(
             passthroughs,
         )?;
         if marker_body_is_verbatim(element) {
-            return Ok(());
+            return {
+                scan_verbatim_body_text(element, context.index, passthroughs);
+                Ok(())
+            };
         }
         for child in &mut element.children {
             if let Node::Element(child) = child {
@@ -296,7 +283,10 @@ pub(super) fn transform_element(
     if element.name == "mask"
         && units_of(element, "maskContentUnits", Units::UserSpaceOnUse) == Units::ObjectBoundingBox
     {
-        return Ok(());
+        return {
+            scan_verbatim_body_text(element, context.index, passthroughs);
+            Ok(())
+        };
     }
 
     // A `<filter>`'s primitives are not shapes, but their numbers *are* user
@@ -314,7 +304,10 @@ pub(super) fn transform_element(
     // `filters::rewrite_primitives` (round-data/R60).
     if element.name == "filter" {
         filters::rewrite_primitives(element, policy, context, passthroughs)?;
-        return Ok(());
+        return {
+            scan_verbatim_body_text(element, context.index, passthroughs);
+            Ok(())
+        };
     }
 
     // A `<linearGradient>`/`<radialGradient>` has no body worth descending into:
@@ -324,7 +317,10 @@ pub(super) fn transform_element(
     // `rewrite_primitive` (round-data/R55); under the `objectBoundingBox` default
     // it is a box fraction and stays untouched.
     if element.name == "linearGradient" || element.name == "radialGradient" {
-        return Ok(());
+        return {
+            scan_verbatim_body_text(element, context.index, passthroughs);
+            Ok(())
+        };
     }
 
     // An `objectBoundingBox` clipPath body is expressed in fractions of the
@@ -340,18 +336,15 @@ pub(super) fn transform_element(
     if element.name == "clipPath"
         && units_of(element, "clipPathUnits", Units::UserSpaceOnUse) == Units::ObjectBoundingBox
     {
-        return Ok(());
+        return {
+            scan_verbatim_body_text(element, context.index, passthroughs);
+            Ok(())
+        };
     }
 
-    // A `<symbol>` is not drawn where it sits either: `<use>` places it in a nested
-    // viewport. A **valid `viewBox`** makes the renderer map that box onto the
-    // instance's `width`/`height` (`usvg-0.47.0/src/parser/use.rs` builds the viewport
-    // and `ViewBox::to_transform`), so the body is already expanded to the instance
-    // size and its numbers are viewBox units — scaling them again doubles the motif.
-    // Measured at s=2 on the control: `viewBox="0 0 10 10"` + `<use width=20
-    // height=20>` renders xor 0 / ink 1600 against the source; writing the body's
-    // `10x10` as `20x20` gives xor 1792 (round-data/R64). Without a `viewBox` there is
-    // no mapping and the body is in the instance's user space, so it keeps descending.
+    // `<use>` places a `<symbol>` in a nested viewport. A valid `viewBox` makes the
+    // renderer map the box (`ViewBox::to_transform`), so the body is viewBox units
+    // (R64: scaling it again gives xor 1792). Without a `viewBox` it keeps descending.
     if element.name == "symbol" && symbol_body_is_verbatim(element) {
         // The body is already in instance units, so it must not scale — but it was
         // still *visited* before R64 (with the then-inherited `None`), which

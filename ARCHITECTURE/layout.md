@@ -77,9 +77,9 @@
 
 ## 4. 文字随面板缩放（R71）与为什么面板仍宜按"目标格子尺寸"出图
 
-**R71 新契约（R72 修正定义体边界）**：panel 级 `<text>`/`<tspan>` 的 `font-size`（属性与 style）和 `textLength` 随面板一起缩放——
-`xy`/`position` 取几何平均 `sqrt(sx*sy)`、`x` 取 `sx`、`y` 取 `sy`、`none` 不缩放；定义体（mask/clipPath/pattern/marker）
-内文本跟随宿主 `body_policy`：`xy`/`x`/`y` 缩、`position`/`none` 原样（坐标仍按 R58）。绝对单位 `pt`/`pc`/`cm`/`mm`/`in`
+**R71 新契约（R72 修正定义体边界，R74 补 DEFINITION_TAGS+`<symbol>`）**：panel 级 `<text>`/`<tspan>` 的 `font-size`（属性与 style）和 `textLength` 随面板一起缩放——
+`xy`/`position` 取几何平均 `sqrt(sx*sy)`、`x` 取 `sx`、`y` 取 `sy`、`none` 不缩放；**user-space 定义体**（`defs::DEFINITION_TAGS`
+7 标签 mask/clipPath/pattern/marker/filter/linearGradient/radialGradient，加 `<symbol>`）自身与体内文本跟随宿主 `body_policy`：`xy`/`x`/`y` 缩、`position`/`none` 原样（坐标仍按 R58）；**verbatim 定义体**（带 `viewBox` 的 pattern/marker/symbol、`objectBoundingBox` 的 mask/clipPath/gradient、`markerUnits="strokeWidth"` 或非法值回落的 marker）自身字号在任何策略（含 `xy`）保持 12（R74）；无 viewBox 的 `<symbol>` 画在实例 user space，不计 verbatim，其自身与子文本跟随 `policy`（R75）。绝对单位 `pt`/`pc`/`cm`/`mm`/`in`
 数值×因子、后缀保留；`em`/`%`/`rem` 等相对单位原样；leading CSS 注释与继承 `<g font-size>` 已支持（见 `tag-protocol.md` §1）。
 输出分组与缩进见 `tag-protocol.md` §1 末尾（`svg_grid-panelN`/`labelsN`/`cellN`、组合图复用、两空格缩进）。
 所以等比缩放（`sx = sy = s`）时，组图后文字的相对大小**与设计一致**——整张图就像一张图片被放大/缩小

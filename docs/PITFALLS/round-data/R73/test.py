@@ -23,7 +23,7 @@ Families
   F  Size gate: `src/convert/traced.rs` split into module tree with all files
      <= 20000 B, no `include!`, public API/behavior unchanged; docs no old
      `--plot-margin 24` except read-only user README; guide mirror diff empty.
-  G  docs/source sizes, test count 548+79+279=906 (only increased), W7 docs.
+  G  docs/source sizes, test count 558+79+282=919 (only increased), W7 docs.
   T  Teeth against pinned pre-fix binaries `/tmp/r73_pin_bin/svg_grid`
      (R72 cfc180d) and `/tmp/r70_before_bin`: pin scales definition own
      font-size to 24 under position; pin drops W7 under position/none; base
@@ -343,12 +343,12 @@ def family_g():
     nlib = len([l for l in lib.stdout.splitlines() if l.endswith(": test")])
     nsel = len([l for l in sel.stdout.splitlines() if l.endswith(": test")])
     nbin = len([l for l in bins.stdout.splitlines() if l.endswith(": test")])
-    check(nlib >= 548 and nsel >= 279 and nbin >= 79 and nlib + nsel + nbin >= 906,
+    check(nlib >= 558 and nsel >= 282 and nbin >= 79 and nlib + nsel + nbin >= 919,
           "G1 cargo test count only increased (lib=%d bins=%d selftest=%d, total=%d)" % (nlib, nbin, nsel, nlib+nbin+nsel))
     r19 = (ROOT / "docs/PITFALLS/round-data/R19/test.py").read_text()
-    check(re.search(r"^BASELINE = 906\b", r19, re.M) is not None and '"unittests src/lib.rs": 548' in r19
-          and '"unittests src/main.rs": 79' in r19 and '"tests/selftest/main.rs": 279' in r19,
-          "G2 old evidence count snapshots updated to 906/548/79/279")
+    check(re.search(r"^BASELINE = 919\b", r19, re.M) is not None and '"unittests src/lib.rs": 558' in r19
+          and '"unittests src/main.rs": 79' in r19 and '"tests/selftest/main.rs": 282' in r19,
+          "G2 old evidence count snapshots updated to 919/558/79/282")
     sizes = [(rel, (ROOT / rel).stat().st_size) for rel in
              ("ARCHITECTURE/tag-protocol.md","ARCHITECTURE/layout.md","ARCHITECTURE/warnings.md","docs/general-figure-guide/SKILL.md","docs/general-figure-guide/references/02a_svg_grid_assembly.md")]
     check(all(s <= 20000 for _, s in sizes), "G3 docs <=20000 B", sizes)

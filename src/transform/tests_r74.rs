@@ -79,6 +79,9 @@ struct Case {
     apply: &'static str,
     /// Expected `xy` value: `"12"` for a verbatim body, `"24"` for user space.
     xy: &'static str,
+    /// Expected `position` value: `"24"` for a user-space `<symbol>` (R75 P2-1),
+    /// `"12"` for every body-gated definition.
+    position: &'static str,
 }
 
 fn cases() -> Vec<Case> {
@@ -89,6 +92,7 @@ fn cases() -> Vec<Case> {
             child: r##"<rect x="0" y="0" width="100" height="80" fill="#fff"/><text x="10" y="20" fill="#000" font-family="Arial">A</text>"##,
             apply: r##"mask="url(#m)""##,
             xy: "24",
+            position: "12",
         },
         Case {
             tag: "mask",
@@ -96,6 +100,7 @@ fn cases() -> Vec<Case> {
             child: r##"<rect x="0" y="0" width="1" height="1" fill="#fff"/><text x="0.1" y="0.5" fill="#000" font-family="Arial">A</text>"##,
             apply: r##"mask="url(#m)""##,
             xy: "12",
+            position: "12",
         },
         Case {
             tag: "clipPath",
@@ -103,6 +108,7 @@ fn cases() -> Vec<Case> {
             child: r##"<text x="10" y="20" font-family="Arial">A</text>"##,
             apply: r##"clip-path="url(#c)""##,
             xy: "24",
+            position: "12",
         },
         Case {
             tag: "clipPath",
@@ -110,6 +116,7 @@ fn cases() -> Vec<Case> {
             child: r##"<text x="0.1" y="0.5" font-family="Arial">A</text>"##,
             apply: r##"clip-path="url(#c)""##,
             xy: "12",
+            position: "12",
         },
         Case {
             tag: "pattern",
@@ -117,6 +124,7 @@ fn cases() -> Vec<Case> {
             child: r##"<text x="1" y="5" font-family="Arial">A</text>"##,
             apply: r##"fill="url(#p)""##,
             xy: "24",
+            position: "12",
         },
         Case {
             tag: "pattern",
@@ -124,6 +132,7 @@ fn cases() -> Vec<Case> {
             child: r##"<text x="1" y="5" font-family="Arial">A</text>"##,
             apply: r##"fill="url(#p)""##,
             xy: "12",
+            position: "12",
         },
         Case {
             tag: "marker",
@@ -131,6 +140,7 @@ fn cases() -> Vec<Case> {
             child: r##"<text x="0" y="20" fill="#000" font-family="Arial">A</text>"##,
             apply: r##"marker-end="url(#mk)" stroke="#000" stroke-width="2""##,
             xy: "24",
+            position: "12",
         },
         Case {
             tag: "marker",
@@ -138,6 +148,7 @@ fn cases() -> Vec<Case> {
             child: r##"<text x="0" y="20" fill="#000" font-family="Arial">A</text>"##,
             apply: r##"marker-end="url(#mk)" stroke="#000" stroke-width="2""##,
             xy: "12",
+            position: "12",
         },
         Case {
             tag: "marker",
@@ -145,6 +156,7 @@ fn cases() -> Vec<Case> {
             child: r##"<text x="0" y="20" fill="#000" font-family="Arial">A</text>"##,
             apply: r##"marker-end="url(#mk)" stroke="#000" stroke-width="2""##,
             xy: "12",
+            position: "12",
         },
         Case {
             tag: "filter",
@@ -152,6 +164,7 @@ fn cases() -> Vec<Case> {
             child: "",
             apply: r##"filter="url(#f)""##,
             xy: "24",
+            position: "12",
         },
         Case {
             tag: "linearGradient",
@@ -159,6 +172,7 @@ fn cases() -> Vec<Case> {
             child: r##"<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/>"##,
             apply: r##"fill="url(#lg)""##,
             xy: "24",
+            position: "12",
         },
         Case {
             tag: "linearGradient",
@@ -166,6 +180,7 @@ fn cases() -> Vec<Case> {
             child: r##"<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/>"##,
             apply: r##"fill="url(#lg)""##,
             xy: "12",
+            position: "12",
         },
         Case {
             tag: "radialGradient",
@@ -173,6 +188,7 @@ fn cases() -> Vec<Case> {
             child: r##"<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/>"##,
             apply: r##"fill="url(#rg)""##,
             xy: "24",
+            position: "12",
         },
         Case {
             tag: "radialGradient",
@@ -180,6 +196,7 @@ fn cases() -> Vec<Case> {
             child: r##"<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/>"##,
             apply: r##"fill="url(#rg)""##,
             xy: "12",
+            position: "12",
         },
         Case {
             tag: "symbol",
@@ -187,6 +204,7 @@ fn cases() -> Vec<Case> {
             child: r##"<text x="0" y="10" fill="#000" font-family="Arial">A</text>"##,
             apply: r##"fill="#000""##,
             xy: "24",
+            position: "24",
         },
         Case {
             tag: "symbol",
@@ -194,6 +212,7 @@ fn cases() -> Vec<Case> {
             child: r##"<text x="1" y="8" fill="#000" font-family="Arial">A</text>"##,
             apply: r##"fill="#000""##,
             xy: "12",
+            position: "12",
         },
     ]
 }
@@ -216,7 +235,11 @@ fn definition_tags_and_symbol_own_font_size_follow_body_policy() {
             .open
             .replace(r##"font-size="12""##, r##"style="font-size: 12px""##);
         for policy in ["position", "none", "xy"] {
-            let want = if policy == "xy" { case.xy } else { "12" };
+            let want = match policy {
+                "xy" => case.xy,
+                "position" => case.position,
+                _ => "12",
+            };
             let (out, _) = run_with(&body_of(case.open, policy));
             assert_eq!(
                 attr(&out, case.tag, "font-size"),

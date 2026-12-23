@@ -249,6 +249,174 @@ mod tests {
     }
 
     #[test]
+    fn definition_body_is_verbatim_viewbox_pattern_and_symbol_and_marker_units() {
+        let root = root(
+            r#"<svg xmlns="http://www.w3.org/2000/svg">
+            <pattern id="pv" width="4" height="4" viewBox="0 0 8 8"><rect width="8" height="8"/></pattern>
+            <pattern id="pu" width="4" height="4" patternContentUnits="userSpaceOnUse"><rect width="8" height="8"/></pattern>
+            <symbol id="sv" viewBox="0 0 8 8"><rect width="8" height="8"/></symbol>
+            <symbol id="su"><rect width="8" height="8"/></symbol>
+            <marker id="mv" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><rect width="8" height="8"/></marker>
+            <marker id="ms" markerWidth="40" markerHeight="40"><rect width="8" height="8"/></marker>
+            <marker id="mu" markerUnits="userSpaceOnUse" markerWidth="40" markerHeight="40"><rect width="8" height="8"/></marker>
+            <marker id="mi" markerUnits="bogus" markerWidth="40" markerHeight="40"><rect width="8" height="8"/></marker>
+        </svg>"#,
+        );
+        let index = PatternIndex::collect(&root);
+        let links = IdIndex::collect(&root);
+        let find = |id: &str| {
+            root.children
+                .iter()
+                .find_map(|node| match node {
+                    crate::dom::Node::Element(element) if element.attr("id") == Some(id) => {
+                        Some(element)
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        // viewBox pattern/symbol/marker are mapped by the renderer.
+        assert!(definition_body_is_verbatim(find("pv"), &index, &links));
+        assert!(definition_body_is_verbatim(find("sv"), &index, &links));
+        assert!(definition_body_is_verbatim(find("mv"), &index, &links));
+        // default/invalid markerUnits fall back to strokeWidth (scaled with stroke).
+        assert!(definition_body_is_verbatim(find("ms"), &index, &links));
+        assert!(definition_body_is_verbatim(find("mi"), &index, &links));
+        // user-space pattern/symbol (no viewBox) and userSpaceOnUse marker are not.
+        assert!(!definition_body_is_verbatim(find("pu"), &index, &links));
+        assert!(!definition_body_is_verbatim(find("su"), &index, &links));
+        assert!(!definition_body_is_verbatim(find("mu"), &index, &links));
+    }
+
+    #[test]
+    fn definition_body_is_verbatim_obb_mask_and_clip_path_only() {
+        let root = root(
+            r#"<svg xmlns="http://www.w3.org/2000/svg">
+            <mask id="mo" maskContentUnits="objectBoundingBox"><rect width="1" height="1"/></mask>
+            <mask id="mu" maskContentUnits="userSpaceOnUse"><rect width="8" height="8"/></mask>
+            <mask id="mb" maskContentUnits="bogus"><rect width="8" height="8"/></mask>
+            <clipPath id="co" clipPathUnits="objectBoundingBox"><rect width="1" height="1"/></clipPath>
+            <clipPath id="cu"><rect width="8" height="8"/></clipPath>
+            <clipPath id="cb" clipPathUnits="bogus"><rect width="8" height="8"/></clipPath>
+        </svg>"#,
+        );
+        let index = PatternIndex::collect(&root);
+        let links = IdIndex::collect(&root);
+        let find = |id: &str| {
+            root.children
+                .iter()
+                .find_map(|node| match node {
+                    crate::dom::Node::Element(element) if element.attr("id") == Some(id) => {
+                        Some(element)
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        assert!(definition_body_is_verbatim(find("mo"), &index, &links));
+        assert!(definition_body_is_verbatim(find("co"), &index, &links));
+        // Invalid units fall back to userSpaceOnUse (R43), so the body scales.
+        assert!(!definition_body_is_verbatim(find("mu"), &index, &links));
+        assert!(!definition_body_is_verbatim(find("mb"), &index, &links));
+        assert!(!definition_body_is_verbatim(find("cu"), &index, &links));
+        assert!(!definition_body_is_verbatim(find("cb"), &index, &links));
+    }
+
+    #[test]
+    fn definition_body_is_verbatim_gradient_default_and_filter_are_not() {
+        let root = root(
+            r##"<svg xmlns="http://www.w3.org/2000/svg">
+            <linearGradient id="lo"><stop offset="0" stop-color="#000"/></linearGradient>
+            <linearGradient id="lu" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000"/></linearGradient>
+            <radialGradient id="ro"><stop offset="0" stop-color="#000"/></radialGradient>
+            <radialGradient id="rh" href="#ro"/><linearGradient id="lh" href="#lu"/>
+            <filter id="f"><feGaussianBlur stdDeviation="2"/></filter>
+        </svg>"##,
+        );
+        let index = PatternIndex::collect(&root);
+        let links = IdIndex::collect(&root);
+        let find = |id: &str| {
+            root.children
+                .iter()
+                .find_map(|node| match node {
+                    crate::dom::Node::Element(element) if element.attr("id") == Some(id) => {
+                        Some(element)
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        // objectBoundingBox gradient default, inherited along href.
+        assert!(definition_body_is_verbatim(find("lo"), &index, &links));
+        assert!(definition_body_is_verbatim(find("ro"), &index, &links));
+        assert!(definition_body_is_verbatim(find("rh"), &index, &links));
+        assert!(!definition_body_is_verbatim(find("lu"), &index, &links));
+        assert!(!definition_body_is_verbatim(find("lh"), &index, &links));
+        // A filter has no mapped body: font-size follows body_policy.
+        assert!(!definition_body_is_verbatim(find("f"), &index, &links));
+    }
+
+    #[test]
+    fn definition_body_is_verbatim_invalid_view_box_falls_back_to_user_space() {
+        let root = root(
+            r#"<svg xmlns="http://www.w3.org/2000/svg">
+            <pattern id="pb" width="4" height="4" viewBox="0 0 0 8"><rect width="8" height="8"/></pattern>
+            <symbol id="sb" viewBox="bogus"><rect width="8" height="8"/></symbol>
+            <marker id="vb" markerWidth="40" markerHeight="40" viewBox="0 0 8"><rect width="8" height="8"/></marker>
+        </svg>"#,
+        );
+        let index = PatternIndex::collect(&root);
+        let links = IdIndex::collect(&root);
+        let find = |id: &str| {
+            root.children
+                .iter()
+                .find_map(|node| match node {
+                    crate::dom::Node::Element(element) if element.attr("id") == Some(id) => {
+                        Some(element)
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        // Invalid viewBox is ignored; default marker still counts as strokeWidth.
+        assert!(!definition_body_is_verbatim(find("pb"), &index, &links));
+        assert!(!definition_body_is_verbatim(find("sb"), &index, &links));
+        assert!(definition_body_is_verbatim(find("vb"), &index, &links));
+        assert!(!symbol_body_is_verbatim(find("sb")));
+    }
+
+    #[test]
+    fn definition_body_is_verbatim_user_space_pattern_and_marker_are_not() {
+        let root = root(
+            r#"<svg xmlns="http://www.w3.org/2000/svg">
+            <pattern id="p" width="4" height="4" patternContentUnits="userSpaceOnUse"><rect width="8" height="8"/></pattern>
+            <marker id="m" markerUnits="userSpaceOnUse" markerWidth="40" markerHeight="40"><rect width="8" height="8"/></marker>
+            <mask id="mask" maskContentUnits="userSpaceOnUse"><rect width="8" height="8"/></mask>
+            <clipPath id="clip"><rect width="8" height="8"/></clipPath>
+        </svg>"#,
+        );
+        let index = PatternIndex::collect(&root);
+        let links = IdIndex::collect(&root);
+        let find = |id: &str| {
+            root.children
+                .iter()
+                .find_map(|node| match node {
+                    crate::dom::Node::Element(element) if element.attr("id") == Some(id) => {
+                        Some(element)
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        for id in ["p", "m", "mask", "clip"] {
+            assert!(
+                !definition_body_is_verbatim(find(id), &index, &links),
+                "{id} must follow body_policy"
+            );
+        }
+    }
+
+    #[test]
     fn the_verbatim_slot_sorts_after_every_user_space_policy() {
         let mut slots = vec![
             Slot::Verbatim,

@@ -24,7 +24,7 @@
 //! verbatim, and so are unparseable values — old lenient behaviour, never a new
 //! hard error). A non-finite number is left verbatim and reported as W7.
 
-use crate::dom::Element;
+use crate::dom::{Element, Node};
 use crate::geom::Rect;
 use crate::style::{is_absolute_font_unit, scale_font_length_report, scan_font_length_report};
 use crate::warnings::Passthroughs;
@@ -182,6 +182,39 @@ fn rewrite_text_attr(
             // `none` leaves the length verbatim; a non-finite one already
             // returned above, matching the lenient rule of the other lengths.
         }
+    }
+}
+
+/// Scan a definition body the walk leaves **verbatim** (a viewBox pattern/marker,
+/// an objectBoundingBox mask/clipPath, a user-space body under position/none, …)
+/// for non-finite `font-size`/`textLength` values and record W7 (R75 P2-2).
+///
+/// The values are only scanned — never rewritten — so the output bytes stay
+/// identical. A body the walk descends into already runs the normal text pass;
+/// this helper exists for the branches that return before that descent.
+pub(super) fn scan_verbatim_body_text(
+    element: &mut Element,
+    index: usize,
+    passthroughs: &mut Passthroughs,
+) {
+    if !matches!(element.name.as_str(), "text" | "tspan") {
+        rewrite_text_attr(element, "font-size", None, index, passthroughs);
+        rewrite_style_font_size(element, None, index, passthroughs);
+    }
+    for node in &mut element.children {
+        let Node::Element(child) = node else {
+            continue;
+        };
+        if matches!(child.name.as_str(), "text" | "tspan") {
+            for attr in ["font-size", "textLength"] {
+                rewrite_text_attr(child, attr, None, index, passthroughs);
+            }
+            rewrite_style_font_size(child, None, index, passthroughs);
+        } else {
+            rewrite_text_attr(child, "font-size", None, index, passthroughs);
+            rewrite_style_font_size(child, None, index, passthroughs);
+        }
+        scan_verbatim_body_text(child, index, passthroughs);
     }
 }
 
