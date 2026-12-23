@@ -6,8 +6,8 @@ name: release
 #   svg_grid-x86_64-linux.tar.gz   (static musl: the svg_grid binary only)
 #   svg_grid-x86_64-windows.zip    (MSVC: svg_grid.exe only)
 #   SHA256SUMS                     (sha256sum format, checked by install.sh / install.ps1)
-# The agent skill is NOT packaged: it lives in the repository at docs/general-figure-guide/
-# and is copied by the using agent (see the README "给 agent 的提示词" section).
+# The agent skill is NOT packaged: it lives in the repository at docs/nh-figure/
+# and is copied by the using agent (see README.md).
 
 on:
   push:
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to build and publish (must start with v, e.g. v0.1.0)'
+        description: 'Tag to build and publish (must start with v, e.g. v0.2.0)'
         required: true
         type: string
 
@@ -169,9 +169,9 @@ jobs:
             binary **only**.
 
             The agent skill is **not** in this release: it lives in the repository at
-            `docs/general-figure-guide/` (`SKILL.md` + `references/`). Copy that directory into
+            `docs/nh-figure/` (`SKILL.md` + `references/`). Copy that directory into
             your harness's skill directory and read `SKILL.md` before producing figures; see
-            the "给 agent 的提示词" section of the README.
+            README.md.
 
             The installers do **not** ship the test fixtures (`tests/fixtures`) or fonts: Arial and
             Times New Roman are proprietary Microsoft fonts and are never redistributed. Install

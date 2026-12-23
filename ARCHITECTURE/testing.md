@@ -105,7 +105,7 @@ svg_grid doctor [--fixtures <dir>] [--only <glob>] [--jobs <n>] [--json] [--keep
 4. 语料面：`pitfalls-manager verify`（黑盒跑全部 `round-data/*/test.py`）；只跑单轮时
    `python3 docs/PITFALLS/round-data/<Rxx>/test.py`——它必须有牙：把二进制指回修前版本（`SVG_GRID_BIN`
    /`SVG_GRID_PIN_BIN`）时要变红，缺依赖时要 rc=2 而不是静默跳过。
-5. 指南两副本：`diff -rq docs/general-figure-guide ../manuscripts_skills/general-figure-guide` 为空。
+5. 旧指南两副本（已弃用，只读）：`diff -rq docs/general-figure-guide ../manuscripts_skills/general-figure-guide` 为空。
 
 **长跑坑**：`round-data/R19/test.py`（约 25–30 min）会递归重跑 R9 的体积门。跑它时**不要同时编辑
 HARNESS**——编辑中的 `PROGRESS.md` 一旦越过 20000 B，红点会挂在 R14/R18 名下（2026-11-25 踩过）。

@@ -46,6 +46,6 @@ fontlib/
 
 - 代码位置：`src/raster.rs`（字体库装载与默认族）、`src/main.rs`（`--label-fontfamily` 默认值、`--font-dir`、
   `--list-fonts`）、`src/warnings/`（W8）、`fontlib/`。
-- 文案：`docs/general-figure-guide/references/{01_canvas_layout,02a_svg_grid_assembly}.md`（**规范源**，
-  改完 `rsync` 到 `tools/manuscripts_skills/general-figure-guide/`，`diff -r` 必须为空）。
+- 文案：旧指南 `docs/general-figure-guide/references/{01_canvas_layout,02a_svg_grid_assembly}.md`（**已弃用**，
+  规范源与 `tools/manuscripts_skills/general-figure-guide/` 复制件保持原样只读）。
 - 证据：`docs/PITFALLS/round-data/R13/`（默认 Arial、W8 出声、不读系统字体、空库 fail-closed）。

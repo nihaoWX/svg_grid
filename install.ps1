@@ -8,7 +8,7 @@
 # style prompts (assembly and draw) into %USERPROFILE%\svg_grid\style\ (HOME first when
 # set, like home.rs). It installs the binary and default styles ONLY: no fixtures, no fonts
 # (Arial / Times New Roman are proprietary), and no agent skill (the skill lives in the
-# repository at docs/general-figure-guide/). For fixtures and fonts install from source, or
+# repository at docs/nh-figure/). For fixtures and fonts install from source, or
 # follow docs/install-windows.md.
 [CmdletBinding()]
 param(
@@ -52,7 +52,7 @@ NOT install fixtures, fonts, or the agent skill.
   -Help           print this text and exit 0
 
 The agent skill is not shipped in the release. It lives in the repository at
-docs/general-figure-guide/; see the "agent prompt" section of README.md.
+docs/nh-figure/; see README.md.
 '@
 }
 
@@ -373,8 +373,8 @@ Write-Host $installedLine
 Write-Host "installed: $exe"
 Write-Host "styles: $StyleAssemblyDst and $StyleDrawDst"
 Write-Host 'note: this installer installs the svg_grid binary and the two default styles only.'
-Write-Host 'note: the agent skill is NOT in the release; it lives at docs/general-figure-guide/ in the repository.'
-Write-Host 'note: see the "agent prompt" section of README.md before producing figures.'
+Write-Host 'note: the agent skill is NOT in the release; it lives at docs/nh-figure/ in the repository.'
+Write-Host 'note: see README.md before producing figures.'
 Write-Host 'note: fixtures and fonts are NOT installed (Arial / Times New Roman are proprietary).'
 Write-Host 'note: for fixtures and fonts, see docs/install-windows.md.'
 Finish 0

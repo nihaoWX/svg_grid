@@ -4,7 +4,7 @@
 **预编译二进制 + 两个默认风格**（`style/assembly/default.md`、`style/draw/default.md`，从 `main`
 的 raw URL 下载）；需要 `fixtures` 与字体、或要从源码构建的开发者用
 `scripts/install-from-source.sh`（二进制 + `fixtures` + 字体 + 两个默认风格）。**两条路径都不装 skill**：
-skill 在仓库的 `docs/general-figure-guide/`，由使用方的 agent 自己复制（见 README「给 agent 的提示词」）。
+skill 在仓库的 `docs/nh-figure/`，由使用方的 agent 自己复制（见 README）。
 
 ## 两条路径
 
@@ -41,7 +41,7 @@ skill 在仓库的 `docs/general-figure-guide/`，由使用方的 agent 自己�
 - URL：最新 `https://github.com/nihaoWX/svg_grid/releases/latest/download/<name>`；
   指定版本 `https://github.com/nihaoWX/svg_grid/releases/download/vX.Y.Z/<name>`。
 - 发布用 `softprops/action-gh-release@v2`，`make_latest: true`；notes 写清 `svg_grid <ver>`、两个平台、
-  两条安装命令。tag 必须与 `Cargo.toml` 的 `version` 一致（当前 `0.1.0` → `v0.1.0`）。
+  两条安装命令。tag 必须与 `Cargo.toml` 的 `version` 一致（当前 `0.2.0` → `v0.2.0`）。
 
 ## 网络安装器契约
 
@@ -59,7 +59,7 @@ install.ps1  [-Prefix <dir>] [-Version <vX.Y.Z>] [-DryRun] [-Check] [-Help]
 | `--version` | 装指定 tag（缺 `v` 前缀自动补）；默认 `releases/latest` |
 | `--dry-run` | 只打印将下载的 URL 与安装位置（二进制、`SHA256SUMS`、两个默认风格及其目标路径），**零写入、零下载** |
 | `--check` | 只读：已装 `svg_grid --version` vs 最新 tag，并检查两个默认风格存在、非空、frontmatter 合规；全满足 rc=0，**未安装、不是最新、任一风格缺失/不合规 rc=2**，查询/运行失败 rc=1；PATH 行只是提示，不影响退出码；风格检查只读本地，不联网 |
-| 数据与 skill | **装两个默认风格**（`style/{assembly,draw}/default.md`）；**不装** `fixtures`、字体与 skill；结束语明确说明并指向 `docs/general-figure-guide/`、README 提示词，以及源码安装 |
+| 数据与 skill | **装两个默认风格**（`style/{assembly,draw}/default.md`）；**不装** `fixtures`、字体与 skill；结束语明确说明并指向 `docs/nh-figure/`、README，以及源码安装 |
 | 风格校验 | 下载两个风格到临时目录（与 release 资产同一临时目录），做 frontmatter 结构检查：首行 `---`、闭合 `---`、非空 `name:`/`description:`（ASCII 空白 trim，不做 UTF-8 校验）；完整 UTF-8 + Unicode trim 契约由 `svg_grid style --list-*` 承担，两者对非法 UTF-8/Unicode-空白-only 的差异已登记（R69 评审 P1-2）；**全部通过后才写任何文件**；不合格/下载失败 ⇒ 非零退出带 `Fix:`，已装二进制与已有风格文件都原样保留。写入用同目录临时文件 + `mv`/`Move-Item` 原子替换，失败不破坏旧文件 |
 | 失败 | 英文一句话 + `Fix:`；非零退出 |
 
@@ -80,7 +80,7 @@ install.ps1  [-Prefix <dir>] [-Version <vX.Y.Z>] [-DryRun] [-Check] [-Help]
 - `install.sh` / `install.ps1` **不在 release 资产里**；安装命令固定从 `main` 的 raw URL 取
   （`https://raw.githubusercontent.com/nihaoWX/svg_grid/main/...`）。因此安装器修好后**立即对所有人生效**，
   不需要重发 release。
-- **二进制资产跟 tag 走**：`v0.1.0` 的资产只由该 tag 指向的 commit 在 CI 构建（workflow 的 checkout 用
+- **二进制资产跟 tag 走**：`v0.2.0` 的资产只由该 tag 指向的 commit 在 CI 构建（workflow 的 checkout 用
   `${{ inputs.tag || github.ref }}`）。
 - 所以 `git checkout v0.1.0` 拿到的 `install.ps1` 可能比 `main` 旧，这是**预期行为**，不是 bug；
   修安装器只需要改 `main`，不要去"修"旧 tag 里的副本。
@@ -124,7 +124,7 @@ scripts/install-from-source.sh [--prefix <dir>] [--no-fixtures] [--no-styles]
 - **默认风格**：两个默认风格 md 是运行期数据而不是 release 资产；网络安装器从 `main` 的 raw URL
   下载它们（与安装器自身同源，修完立即生效，不需要重发 release），源码安装器从仓库复制；发布资产里
   仍然只有二进制。
-- **skill**：`general-figure-guide` 是使用侧成品（`SKILL.md` + `references/`，自包含），由 agent
+- **skill**：`nh-figure` 是使用侧成品（`SKILL.md` + `references/`，自包含），由 agent
   复制进**它自己的** harness skill 目录才生效。二进制与 skill 缺一不可——只装二进制时，别的会话
   根本发现不了这套组图工作流；因此 README 的「给 agent 的提示词」把"两样都要"写死。
 

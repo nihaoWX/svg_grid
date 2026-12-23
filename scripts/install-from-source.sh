@@ -10,8 +10,8 @@
 #      the two default styles, synced into the data root `$HOME/svg_grid/` (the same
 #      root a `cargo run` uses).
 # Re-run this after every change to the code. This script does NOT install the agent
-# skill: the skill is a using-side artifact at `docs/general-figure-guide/`, copied by the
-# agent into its own harness directory (see the README's "给 agent 的提示词" section).
+# skill: the skill is a using-side artifact at `docs/nh-figure/`, copied by the
+# agent into its own harness directory (see README.md).
 # For a prebuilt binary + default styles (no fixtures or fonts), use the network
 # installer `bash install.sh` (or `install.ps1` on Windows) instead.
 #
@@ -50,7 +50,7 @@ into the data root $HOME/svg_grid. The dialect converter is a module of svg_grid
 (`svg_grid convert …`), so no second executable is installed — an older `svg_grid_convert`
 left in <prefix> by a previous install is removed and reported. Safe to re-run: the binary
 is overwritten, identical fixture/style files are left alone. This script does NOT install
-the agent skill (it lives at docs/general-figure-guide/ in the repository and is copied by
+the agent skill (it lives at docs/nh-figure/ in the repository and is copied by
 the using agent).
 
   --prefix <dir>   where the binary goes (default: $HOME/.local/bin)

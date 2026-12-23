@@ -8,8 +8,9 @@
 
 # 用起来很简单
 
-核心就是调图/出图/组图
-直接跟agent说用`nh-figure` + 你要干嘛，它会懂的，然后你可以等待结果了，因为skill内部已经写好，用起来就是这么简单。
+核心就是调图/出图/组图：直接跟agent说用`nh-figure` + 你要干嘛，它会懂的，然后你可以等待结果了，因为skill内部已经写好，用起来就是这么简单。
+
+绘图和组图的风格: 我们内置了一些风格，agent在默认状态下会遵循这些风格，当然你也可以自定义风格然后储存起来，直接和你的agent说就可以了。
 
 # 为什么用它
 
@@ -19,7 +20,7 @@ R和python的组图很割裂，R的ggplot2系统和python的matplotlib不互通�
 - svg真正实现R/python互通：它可能更有潜力，因为理论上是svg就能组图，不只是局限于R/python。
 - svg是位图：那很清晰了。
 - svg_grid也可以处理混合场景：例如png+svg混合组图。
-- **与agent接轨**：仓库附带一整套出图+组图skill（在 `docs/general-figure-guide/`，不在 release 里，需由 agent 复制进自己的 skill 目录）。并且作者正在尝试优化svg_grid让agent使用它更加节省token更加丝滑，不过作者推荐使用有视觉功能的agent。
+- **与agent接轨**：仓库附带一整套出图+组图skill（在 `docs/nh-figure/`，不在 release 里，需由 agent 复制进自己的 skill 目录）。并且作者正在尝试优化svg_grid让agent使用它更加节省token更加丝滑，不过作者推荐使用有视觉功能的agent。
 - 低占用并且开源：你可能说我用ppt，ps，ai组图，但是这很重，svg_grid是rust，那很轻了。
 - 仿照cowplot的丝滑组图体验：作者偏好cowplot的组图逻辑，因此本svg_grid的组图逻辑跟它很接近，本库开发的目的也是尝试弄一个cowplot通用版，因为cowplot只能在R使用（R的grob和ggplot2对象与python不互通）。
 - svg适合人工调整：如果agent的图你怎么都不满意，svg本身也适合人工编辑，可以使用inkscape这款免费软件编辑。
@@ -34,7 +35,7 @@ R和python的组图很割裂，R的ggplot2系统和python的matplotlib不互通�
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.sh | bash
-# 默认装到 ~/.local/bin。常用参数：--prefix <dir>、--version v0.1.0、--check、--dry-run
+# 默认装到 ~/.local/bin。常用参数：--prefix <dir>、--version v0.2.0、--check、--dry-run
 ```
 
 **Windows x86_64**（PowerShell）：
@@ -42,7 +43,8 @@ curl -fsSL https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.sh | 
 ```powershell
 irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1 | iex
 # 默认装到 %LOCALAPPDATA%\Programs\svg_grid，并加入用户 PATH；新开一个终端生效
-# 带参数（-Prefix/-Version/-Check/-DryRun）见 docs/install-windows.md 的完整示例
+# 数据根 Linux/macOS 为 ~/svg_grid/，Windows 为 %USERPROFILE%\svg_grid\
+# 带参数（-Prefix/-Version/-Check/-DryRun）见 [docs/install-windows.md](docs/install-windows.md) 的完整示例
 ```
 
 # 让你的agent安装skill

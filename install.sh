@@ -8,7 +8,7 @@
 # SHA256 against SHA256SUMS, and installs the single svg_grid binary plus the two default
 # style prompts (assembly and draw) into the data root `$HOME/svg_grid/style/`. It does
 # NOT install fixtures, fonts, or the agent skill: Arial / Times New Roman are proprietary,
-# and the skill lives in the repository at docs/general-figure-guide/. For fixtures and
+# and the skill lives in the repository at docs/nh-figure/. For fixtures and
 # fonts install from source with `bash scripts/install-from-source.sh`.
 # Pipe-safe: never reads $0 or BASH_SOURCE.
 set -euo pipefail
@@ -43,7 +43,7 @@ install fixtures, fonts, or the agent skill.
   -h, --help       print this text and exit 0
 
 The agent skill is not shipped in the release. It lives in the repository at
-docs/general-figure-guide/; see the "给 agent 的提示词" section of README.md.
+docs/nh-figure/; see README.md.
 For fixtures and fonts, install from source: bash scripts/install-from-source.sh
 EOF
 }
@@ -365,7 +365,7 @@ else
 fi
 printf 'styles: %s and %s\n' "$style_assembly_dst" "$style_draw_dst"
 printf 'note: this installer installs the svg_grid binary and the two default styles only.\n'
-printf 'note: the agent skill is NOT in the release; it lives at docs/general-figure-guide/ in the repository.\n'
-printf 'note: see the "给 agent 的提示词" section of README.md before producing figures.\n'
+printf 'note: the agent skill is NOT in the release; it lives at docs/nh-figure/ in the repository.\n'
+printf 'note: see README.md before producing figures.\n'
 printf 'note: fixtures and fonts are NOT installed (Arial / Times New Roman are proprietary).\n'
 printf 'note: for fixtures and fonts, install from source: bash scripts/install-from-source.sh\n'

@@ -5,8 +5,8 @@
 需要自己编译或要数据时，看下面的“从源码安装”。
 
 > 安装脚本装二进制与**两个默认风格**，但**不装** `tests/fixtures`、**不装** Arial / Times New Roman
-> （专有字体，不随仓库分发），也**不装 skill**。skill 在仓库的 `docs\general-figure-guide\`，由使用方的
-> agent 按 README 的“给 agent 的提示词”一节自己复制。
+> （专有字体，不随仓库分发），也**不装 skill**。skill 在仓库的 `docs\nh-figure\`，由使用方的
+> agent 按 README 的「让你的agent安装skill」一节自己复制。
 
 ---
 
@@ -24,7 +24,7 @@ irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1 | iex
 
 ```powershell
 svg_grid --version
-# svg_grid 0.1.0
+# svg_grid 0.2.0
 ```
 
 常用参数：
@@ -33,7 +33,7 @@ svg_grid --version
 # 换目录
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1))) -Prefix D:\tools\svg_grid
 # 指定版本（缺省 v 会自动补）
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1))) -Version v0.1.0
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1))) -Version v0.2.0
 # 只检查、不安装：0 = 已安装且最新且默认风格齐备，2 = 未安装/不是最新/风格缺失或不合法，1 = 网络/查询失败
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/nihaoWX/svg_grid/main/install.ps1))) -Check
 # 只看二进制与默认风格的下载地址、目标路径，不写文件也不下载
@@ -110,24 +110,24 @@ $user = [Environment]::GetEnvironmentVariable("Path", "User")
 
 ## 4. skill：安装脚本不装，需要自己复制
 
-组图工作流是一份 skill（仓库的 `docs\general-figure-guide\`：`SKILL.md` + `references\`，自包含，
+组图工作流是一份 skill（仓库的 `docs\nh-figure\`：`SKILL.md` + `references\`，自包含，
 不含开发文档），它**不在 release 里**，安装脚本也不会碰它。
 
 把整个目录复制到你所用客户端（harness）的 skill 目录；具体路径由客户端决定，例如：
 
 ```powershell
 # 例 1：CommandCode
-$dest = "$env:USERPROFILE\.commandcode\skills\general-figure-guide"
+$dest = "$env:USERPROFILE\.commandcode\skills\nh-figure"
 # 例 2：dsh
-# $dest = "$env:USERPROFILE\.dsh\skills\general-figure-guide"
+# $dest = "$env:USERPROFILE\.dsh\skills\nh-figure"
 
 New-Item -ItemType Directory -Force $dest | Out-Null
-Copy-Item -Recurse -Force .\docs\general-figure-guide\SKILL.md $dest\
-Copy-Item -Recurse -Force .\docs\general-figure-guide\references $dest\
+Copy-Item -Recurse -Force .\docs\nh-figure\SKILL.md $dest\
+Copy-Item -Recurse -Force .\docs\nh-figure\references $dest\
 ```
 
-目录名要和 `SKILL.md` 里的 `name:`（`general-figure-guide`）一致。复制后先读 `SKILL.md`，
-再让 agent 出图。完整提示词见 README 的“给 agent 的提示词”一节。
+目录名要和 `SKILL.md` 里的 `name:`（`nh-figure`）一致。复制后先读 `SKILL.md`，
+再让 agent 出图。完整提示词见 README 的「让你的agent安装skill」一节。
 
 ## 5. 验收与常见问题
 
@@ -160,5 +160,5 @@ cd <repo>
 git pull
 cargo build --release
 Copy-Item -Force .\target\release\svg_grid.exe "$env:LOCALAPPDATA\Programs\svg_grid\"
-# 改了 docs\general-figure-guide\ 就重新执行第 4 节的复制
+# 改了 docs\nh-figure\ 就重新执行第 4 节的复制
 ```

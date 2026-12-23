@@ -28,7 +28,7 @@
    **不设 `DECISIONS.md`**——它与 `ARCHITECTURE` 本质重复，且 agent 会把两者的内容混记；
    其中仍有价值的部分已迁入本文件 `# 已定型的决定`（原来那份见 git）。
 9. **产品定义以 `INSTRUCTIONS.md` 为准**（用户手写、只由用户改）：`svg_grid` 是**给 agent 用的通用组图库**
-   （不是 skill），`docs/general-figure-guide/` 是依赖它的 skill。CLI 逻辑模仿 R `cowplot`。
+   （不是 skill），`docs/nh-figure/` 是依赖它的 skill（旧指南已弃用）。CLI 逻辑模仿 R `cowplot`。
 10. **单次调用是一个二维网格，且"尽量填满"**（2026-11-22 用户明确）：一次 `plot-grid` 在 `rows × cols`
     网格里放图，**不支持跨格**；"填满"= 除声明过的 `NULL`/垫片外不许空出一格。
     - 不给 `ncol`/`nrow`：抄 cowplot 的 `cols=ceil(sqrt(n))`、`rows=ceil(n/cols)`（15→4×4，5→3×2），

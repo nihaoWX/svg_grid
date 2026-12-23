@@ -18,11 +18,11 @@
   矩形化、非等比 `<image>` 烘框、描边显式化、`<defs>` mask/marker/filter 与 pattern 单位语义（R37–R41）；
   D1 已修（≥3 子路径填充 path 展平多轮廓，字形孔不填死）。**文字转曲检测（2026-11-29）**：`traced.rs` 三档
   判据，`convert --report-traced`；`plot-grid` 默认 W10 一行、`--verbose` 逐候选，不改 `data-scale`/产物字节。
-- **成品交付前检查**：`scripts/check_deliverable.py`（死白带/外框 2px 墨迹）。**文档**：`docs/general-figure-guide/`
+- **成品交付前检查**：`scripts/check_deliverable.py`（死白带/外框 2px 墨迹）。**文档**：`docs/nh-figure/`（旧 `general-figure-guide` 已弃用）
   规范源（首选 `02a`、回退 `02b`），两副本 `diff -r` 须为空；`INSTRUCTIONS.md` 用户手写只读；HARNESS 两件套
   = 本文件 + `ARCHITECTURE.md` + `ARCHITECTURE/`，不设 `DECISIONS.md`。**账本**：`pitfalls-manager`，R1–R75，
   `link` 组 L1–L74；锚点 `[tools/svg_grid, monorepo]`。
-- **发布/安装**：`v0.1.0` 已发布（`c7246e3`）；`install.sh`/`install.ps1` 只装预编译二进制；源码安装器
+- **发布/安装**：`v0.2.0` 已发布；`v0.1.0`（`c7246e3`）为旧版；`install.sh`/`install.ps1` 只装预编译二进制；源码安装器
   `scripts/install-from-source.sh` 编译 + 二进制 + 语料 + 字体 + 默认风格（`--no-styles`/`--check`）；网络 `install.sh`/`install.ps1`
   二进制 + 从 main raw 下载两默认风格；两条安装器都不装 skill。
 - **git**：独立仓 `tools/svg_grid/.git`，remote `github.com/nihaoWX/svg_grid`；根仓库忽略 `tools/`。

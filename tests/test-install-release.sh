@@ -148,7 +148,7 @@ expect_not_contains "$out" "installs the svg_grid binary only" "install no longe
 entries="$(tar -tzf "$fake/releases/latest/download/$asset")"
 expect_eq "$entries" "svg_grid" "latest archive contains only svg_grid"
 case "$entries" in
-  *general-figure-guide*|*.ttf|*fixtures*) no "latest archive leaks skill/fonts/fixtures";;
+  *general-figure-guide*|*nh-figure*|*.ttf|*fixtures*) no "latest archive leaks skill/fonts/fixtures";;
   *) ok "latest archive has no skill/fonts/fixtures";;
 esac
 
