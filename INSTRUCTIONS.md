@@ -1,8 +1,8 @@
 # svg_grid概念
 
 是一个通用svg组图库，可以处理来自多种语言绘图库导出的svg，使用的逻辑和cli参数是模仿R语言的`cowplot`包，因为我认为这个组图方式很舒适，同时我也强烈建议组图的一些逻辑可以直接抄它。
-`svg_grid`和`general-figure-guide`的关系：`svg_grid`只是一个库不是一个skill，`docs/general-figure-guide`是一个skill，而这个skill依赖`svg_grid`。
-所以总结来说，本质上`svg_grid`这个仓库是在开发一个提供给agent使用的组图工具，`svg_grid`这个组图库是`general-figure-guide`运行的基础，`general-figure-guide`是外部的使用快捷入口。
+`svg_grid`和`nh-figure`的关系：`svg_grid`只是一个库不是一个skill，`docs/nh-figure`是一个skill，而这个skill依赖`svg_grid`。
+所以总结来说，本质上`svg_grid`这个仓库是在开发一个提供给agent使用的组图工具，`svg_grid`这个组图库是`nh-figure`运行的基础，`nh-figure`是外部的使用快捷入口。
 
 # 发布
 
@@ -161,4 +161,4 @@ description: xxx
 # 本仓的目录规划
 
 - `tests/user_tests`存放我对`svg_grid`的真实体验，会有当时测试的commit id
-- `tools/svg_grid/docs/general-figure-guide/`是唯一真源，另一个仓`tools/manuscripts_skills/general-figure-guide`不用管也不用更新，但是我最新的规划决定重构这个`general-figure-guide`为`nh-figure`，所以后续应该不会继续维护它了。
+- `tools/svg_grid/docs/general-figure-guide/`是唯一真源，另一个仓`tools/manuscripts_skills/general-figure-guide`不用管也不用更新，但是我最新的规划决定重构这个`general-figure-guide`为`nh-figure`，所以后续应该不会继续维护它了。并且我已经将`nh-figure`当作是`svg_grid`的正式skill入口，因此原`general-figure-guide`直接弃用。
