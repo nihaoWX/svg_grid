@@ -20,7 +20,7 @@ options: 以下只讲`plot-grid`的。
 - `--ncol <n>`: 同理，指定列数。同时缺`--nrow`和`--ncol`时会自动采取接近正方形的布局`cols = ceil(sqrt(inputs)), rows = ceil(inputs/cols)`。
 - `--rel-widths <list>`: 指定每行每个panel的占比，`<list>`的数字顺序与`--input`的一致，如果输入`--rel-width 1,2,3`，和按顺序`--input`了fig1，fig2，fig3，那么这三张图的宽度比值会是1:2:3。如果缺此参数，默认都是1
 - `--rel-height <list>`: 同理，这个是高度。默认都是1
-- `--plot-margin <all>|<top,right,bottom,left>`: output图的外围白边留多少，不算`--label`的，并且margin可以累积，不给此参数和直接输入`--plot-margin`不跟多少都是直接4个边都24。
+- `--plot-margin <all>|<top,right,bottom,left>`: output图的外围白边留多少，不算`--label`的，并且margin可以累积，不给此参数和直接输入`--plot-margin`不跟值都是默认。`--plot-margin`的值是百分比而不是硬值。比如默认是4边都1.2%，意思就是假设最后组出来的大图的width是4000，height是2000，那么就左右两边的白边留`4000*0.012=48`, 上下两边`2000*0.012=24`。当指定左右上下时那就同理计算即可。
 - `--labels A,B,... | auto | AUTO`: 如果输入`A,B,...`的话，按照左到右，上到下的顺序给每个panel的左上角加上ABCD。如果给`--label auto`就会自动给小写的abcd，如果给`--labels AUTO`就会给大写的ABCD。如果只给一个`--labels`后面不跟值，那么就自动按顺序加大写的ABCD。`--labels none`或者直接不给`--labels`就是不加ABCD或abcd。
 - `--labels-sizes <auto>|<pt>`: 就是label的大小，不给此参数默认或`--labels-sizes auto`，字体大小为2.7%的width。
 - `--label-fontfamily <list>`: CSS family list, 缺此参数默认Arial, 当输入带空格的字体名称需要加引号例如`--label-fontfamily 'Times New Roman'`。这里输入list的原因就是这代表回退链，第一个可用者生效。
