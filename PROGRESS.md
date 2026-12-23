@@ -5,11 +5,11 @@
   `default-assembly.md`/`default-draw.md` 同步到数据根 `~/svg_grid/style/{assembly,draw}/`；③ `--plot-margin`
   按百分比（默认四边 1.2%、累积、裸值取默认、显式也按百分比）；④ `<text>` 字号随画布放缩（只缩文字，
   图形/转曲不动）；⑤ 输出三种 `<g>`（`svg_grid-panelN`/`labelsN`/`cellN`）与 XML 缩进；⑥ 白底 rect 保留。
-  `docs/nh-figure` 由用户维护、只读。**R1–R74 已入账**（`round-data/R3…R74`）。**R74 已收口**：`is_def` 覆盖全部 7 个 `DEFINITION_TAGS`+`symbol`；verbatim body 定义（viewBox pattern/marker/symbol、obb mask/clipPath/gradient、`markerUnits="strokeWidth"` marker）自身 `font-size` 在 xy 下也保持 12（新 `src/transform/domains.rs::definition_body_is_verbatim`）；`warnings.md` W7 口径改写；`groups.rs` 收紧前导零（`[1-9]\d*`）；`R73` meta 追加 amend。下一步 R75。
+  `docs/nh-figure` 由用户维护、只读。**R1–R75 已入账**（`round-data/R3…R75`）。**R75 已收口**：无 viewBox `<symbol>` 在 `position` 下不再冻结自身字号（跟随 `policy`，与子 text 一致）；verbatim 定义体提前 return 前扫描子 `<text>/<tspan>` 非有限值记 W7（`text.rs::scan_verbatim_body_text`）；`domains.rs::definition_body_is_verbatim` 补 5 条直接单测；`layout.md`/`tag-protocol.md`/`warnings.md` 同步。下一步 R76。
 - **主库 `src/`**：纯 SVG 组图器。支持图元 `circle/ellipse/rect/line/polyline/polygon/path/image/text/tspan`
   + `stroke-width` + `rotate(a,x,y)`；布局 cowplot 式（`--height` 可省、`--rel-*` 倍数、省略按面板纵横比、
   `--input none` 垫片、`rel_*` fail-closed）；`--normalize-input-max-side` 归一化；`convert/` 自 R42 起是
-  `src/convert/` 模块。**测试 906 项**（548 lib + 79 main + 279 selftest）全绿，`fmt`/`clippy -D warnings` 干净。
+  `src/convert/` 模块。**测试 919 项**（558 lib + 79 main + 282 selftest）全绿，`fmt`/`clippy -D warnings` 干净。
 - **`doctor` 全量**：**57 pass / 0 fail / 1 skip**（`matplotlib/mathtext` 按 MANIFEST 计 SKIP）。
 - **告警 W1–W10**：W1–W6/W9 非致命、默认静音（`--verbose` 展开，退出码与产物字节不变）；W7（值被原文
   保留）与 W10（含文字转曲）默认出声（W10 可 `--traced-text=off` 静默）；**W3 rc=2、W8 rc=3** 不写产物
@@ -20,8 +20,8 @@
   判据，`convert --report-traced`；`plot-grid` 默认 W10 一行、`--verbose` 逐候选，不改 `data-scale`/产物字节。
 - **成品交付前检查**：`scripts/check_deliverable.py`（死白带/外框 2px 墨迹）。**文档**：`docs/general-figure-guide/`
   规范源（首选 `02a`、回退 `02b`），两副本 `diff -r` 须为空；`INSTRUCTIONS.md` 用户手写只读；HARNESS 两件套
-  = 本文件 + `ARCHITECTURE.md` + `ARCHITECTURE/`，不设 `DECISIONS.md`。**账本**：`pitfalls-manager`，R1–R74，
-  `link` 组 L1–L73；锚点 `[tools/svg_grid, monorepo]`。
+  = 本文件 + `ARCHITECTURE.md` + `ARCHITECTURE/`，不设 `DECISIONS.md`。**账本**：`pitfalls-manager`，R1–R75，
+  `link` 组 L1–L74；锚点 `[tools/svg_grid, monorepo]`。
 - **发布/安装**：`v0.1.0` 已发布（`c7246e3`）；`install.sh`/`install.ps1` 只装预编译二进制；源码安装器
   `scripts/install-from-source.sh` 编译 + 二进制 + 语料 + 字体 + 默认风格（`--no-styles`/`--check`）；网络 `install.sh`/`install.ps1`
   二进制 + 从 main raw 下载两默认风格；两条安装器都不装 skill。
@@ -31,6 +31,7 @@
 
 （细节在账本与 `ARCHITECTURE.md`，不在此重复。）
 
+- 2026-12-23 **R75 R74 评审收口**：`walk.rs` `is_def` 只对 valid `viewBox` 的 `<symbol>` 进定义体门控（无 viewBox symbol 跟随 `policy`，position 下自身 12→24 与子 text 一致）；`text.rs::scan_verbatim_body_text` 在 9 处 verbatim 早退前扫描子 `<text>/<tspan>` 非有限 `font-size`/`textLength` 记 W7（值原样）；`domains.rs` 补 5 条 `definition_body_is_verbatim` 直接单测；`layout.md` §4、`tag-protocol.md`、`warnings.md` 同步；测试 906→919（tests_r75 5 + compose/r75 3 + domains 5）。
 - 2026-12-23 **R74 R73 评审收口**：`walk.rs` `is_def = body || defs::is_definition(element) || element.name == "symbol"`（7 定义标签 + `<symbol>`）；`domains.rs` 新增 `definition_body_is_verbatim`：viewBox pattern/marker/symbol、obb mask/clipPath/gradient、markerUnits=strokeWidth 的 marker 自身 `font-size` 在 xy 下也保持 12；`warnings.md` W7 口径（任何策略、attr/style 两路径）；`groups.rs` 前导零收紧 `[1-9]\d*`；`R73` meta 追加 amend；测试 896→906（`tests_r74` 6 + `groups` 1 + compose/r74 3）。
 - 2026-12-22 **R73 R72 评审收口 + 门禁拆分**：`src/transform/walk.rs` `is_def` 覆盖 `<mask>/<clipPath>/<pattern>/<marker>` 本身（`<defs><g><text>` 经 `<use>` 不误伤）；`text.rs` `None` 时仍扫描非有限值记 W7；`groups.rs` 锚定 id 判据 `^svg_grid-(panel|cell|labels)\d+$`；`R72/test.py` 去永真/死循环；`R72`/`R71` meta 追加 amend；`R70` D5 `grown==57`；`src/convert/traced.rs` 拆 8 文件（max 10073 B）。测试 883→896（`tests_r73` 8 + compose/r73 4）。
 - 2026-12-22 **R72 输出三种 `<g>` + pretty XML + 组合图复用**：`svg_grid-panelN`（每个真实 panel，空垫片不编号）/`svg_grid-labelsN`（`--labels` 每条 text）/`svg_grid-cellN`（左到右、上到下，空垫格也占号），cell 包 panel 与 labels；输入含 `svg_grid-` 前缀 id 的组合产物复用不重复包（id 唯一）；`dom::serialize` 拆到 `src/serialize.rs`（缩进换行、text 子树 inline、svgz 一致）；并修 R71 评审 P2（`position`/`none` 宿主定义体 text 保持原样，经 `body_policy` 门控）与 P3（`pt/pc/cm/mm/in` 乘且保留后缀、style leading `/* */` 注释、继承 `<g font-size>`）；测试 869→883（`tests_r72` 9 + compose/r72 5）。旧证据 R32/R70/R29/R30 字节断言改语义断言已入账。
@@ -83,7 +84,7 @@
 
 # In Progress
 
-- 下一轮 R75：消费 R73/R74 评审回执（若有 P1/P2）；无则进入交付前全量复核。
+- 下一轮 R76：等 R75 评审回执（若有 P1/P2 消费）；无则进入交付前全量复核。
 
 
 # Known Issues
@@ -130,8 +131,8 @@
 
 # Next Steps
 
-1. **新会话先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。R74 已收口；待 R74 评审回执，之后进入交付前全量复核（906、doctor 57/0/1、verify、两副本 diff -r、用户验收六条）。
-2. 后续轮次：R75 交付前全量复核；R76 消费 R74 评审回执（若有）。
+1. **新会话先读 `ARCHITECTURE.md` 与本文件**（历史看 `git log`，细节看账本）。R75 已收口；等 R75 评审回执，之后进入交付前全量复核（919、doctor 57/0/1、verify、两副本 diff -r、用户验收六条）。
+2. 后续轮次：R76 交付前全量复核；R77 消费 R75 评审回执（若有）。
 3. **每轮走同一条链**：动手前 `query <要改位置> --repo <本工具目录>` → 修 → `record` 入账 → 删驱动报告 →
    有改名/移动/拆分则 `link`。**语义分支先证后写**：先读 `usvg` 与参考渲染器实测（resvg/cairosvg）。
 4. **（用户定）** Known Issues 待裁决：W6 容差与嵌套假阳性、RDKit 方言重测、两份旧 `DECISIONS.md`、span 能力。
